@@ -242,13 +242,17 @@ async function run(roadName){
   const id=++runId,r=ring(shape),src=store.get('src')||'linz';
   $('err').textContent='';$('hint').innerHTML='<span class="spin"></span>Counting…';
   try{
-    let rows=src==='linz'?await fetchLinz(r,roadName):await fetchOsm(r,roadName);
+    let rows,used=src,note='';
+    if(src==='linz'){
+      try{rows=await fetchLinz(r,roadName)}
+      catch(e){note='LINZ failed ('+e.message+') – showing OpenStreetMap instead.';used='osm';rows=await fetchOsm(r,roadName)}
+    }else rows=await fetchOsm(r,roadName);
     if(roadName){const n=roadName.toLowerCase();rows=rows.filter(x=>x.road.toLowerCase()===n)}
     if(id!==runId)return;
     const seen=new Set();
     rows=rows.filter(x=>x.lat!=null&&inside(x.lat,x.lng,r)).filter(x=>{const k=x.addr+'|'+x.lat.toFixed(6);if(seen.has(k))return false;seen.add(k);return true});
     rows.sort((a,b)=>a.road.localeCompare(b.road)||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.unit).localeCompare(String(b.unit),undefined,{numeric:true}));
-    results=rows;curRoad=roadName;render(src);
+    results=rows;curRoad=roadName;render(used);$('err').textContent=note;
   }catch(e){if(id!==runId)return;$('hint').textContent='';
     $('err').textContent=(e instanceof TypeError?'Couldn\'t reach the data server. ':'')+e.message}
 }
