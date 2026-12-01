@@ -154,10 +154,14 @@ const ACC='#ff7a1a';
 
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([-41.2865,174.7762],16);
 const base=L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'});
+const linzAerial=()=>L.tileLayer('https://tiles-{s}.tiles-cdn.koordinates.com/services;key='+encodeURIComponent(getKey())+'/tiles/v4/set=4702/EPSG:3857/{z}/{x}/{y}.png',{subdomains:'abcd',maxZoom:21,maxNativeZoom:20,attribution:'Imagery sourced from LINZ, CC BY 4.0'});
+let aerial=getKey()?linzAerial():null,aerialBad=0;
+const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'});
 const sat=L.layerGroup([
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'}),
+  aerial||esri,
   L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd'})
 ]);
+if(aerial)aerial.on('tileerror',()=>{if(++aerialBad===4&&sat.hasLayer(aerial)){sat.removeLayer(aerial);sat.addLayer(esri);esri.bringToBack()}});
 // fall back to OpenStreetMap tiles if CARTO tiles are blocked or fail
 let okTiles=0,badTiles=0,swapped=false;
 base.on('tileload',()=>okTiles++);
@@ -200,7 +204,7 @@ if(!getKey()&&$('src').value==='linz')setTimeout(()=>$('set').classList.add('sho
 const syncSrc=()=>{$('keyBox').style.display=$('src').value==='linz'?'':'none'};syncSrc();
 $('src').onchange=syncSrc;
 $('gear').onclick=()=>$('set').classList.add('show');
-$('setDone').onclick=()=>{store.set('src',$('src').value);store.set('ldsKey',$('key').value.trim());$('set').classList.remove('show');if(shape)run()};
+$('setDone').onclick=()=>{const hadAerial=!!aerial;store.set('src',$('src').value);store.set('ldsKey',$('key').value.trim());if(!hadAerial&&getKey()){location.reload();return}$('set').classList.remove('show');if(shape)run()};
 
 $('bLoc').onclick=()=>{if(!navigator.geolocation){$('err').textContent='Location not available.';return}
   navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],17),()=>$('err').textContent='Couldn\'t get your location.',{enableHighAccuracy:true,timeout:10000})};
@@ -215,19 +219,29 @@ function inside(lat,lng,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++
 async function fetchLinz(r,roadName){
   const key=getKey();
   if(!key)throw new Error('Add your LINZ API key in Settings (top right), or switch to OpenStreetMap.');
-  const closed=[...r,r[0]].map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(',');
-  const all=[];let start=0;const page=10000;
-  while(true){
-    const u='https://data.linz.govt.nz/services;key='+encodeURIComponent(key)+'/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=layer-105689&outputFormat=json&srsName=EPSG:4326&count='+page+'&startIndex='+start+'&cql_filter='+encodeURIComponent('INTERSECTS(shape,POLYGON(('+closed+')))'+(roadName?" AND full_road_name='"+roadName.replace(/'/g,"''")+"'":''));
-    const res=await fetch(u);
-    if(!res.ok)throw new Error('LINZ returned '+res.status+(res.status===401||res.status===403?' – check your API key.':''));
-    const f=(await res.json()).features||[];
-    for(const x of f){const p=x.properties||{};let[lng,lat]=x.geometry.coordinates;if(Math.abs(lng)<90&&Math.abs(lat)>90)[lng,lat]=[lat,lng];
-      all.push({lat,lng,addr:p.full_address||[p.address_number,p.full_road_name].filter(Boolean).join(' '),unit:p.unit_value||'',num:(p.address_number??'')+(p.address_number_suffix||''),road:p.full_road_name||'',sub:p.suburb_locality||'',town:p.town_city||''})}
-    $('hint').innerHTML='<span class="spin"></span>Loading '+all.length.toLocaleString()+'…';
-    if(f.length<page)break;start+=page;
+  const lats=r.map(p=>p[0]),lngs=r.map(p=>p[1]);
+  const box='bbox(shape,'+[Math.min(...lats),Math.min(...lngs),Math.max(...lats),Math.max(...lngs)].map(v=>v.toFixed(6)).join(',')+')';
+  const cql=box+(roadName?" AND full_road_name='"+roadName.replace(/'/g,"''")+"'":'');
+  const baseU='https://data.linz.govt.nz/services;key='+encodeURIComponent(key)+'/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=layer-105689&outputFormat=json&cql_filter='+encodeURIComponent(cql);
+  const variants=[baseU+'&srsName=EPSG:4326',baseU];
+  const page=10000;let lastErr='';
+  for(const v of variants){
+    const all=[];let start=0,ok=true;
+    while(true){
+      const res=await fetch(v+'&count='+page+(start?'&startIndex='+start:''));
+      if(!res.ok){let t='';try{t=(await res.text()).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160)}catch(e){}
+        lastErr='LINZ returned '+res.status+(t?': '+t:'')+(res.status===401||res.status===403?' – check your API key.':'');ok=false;break}
+      const f=(await res.json()).features||[];
+      for(const x of f){const pr=x.properties||{};if(!x.geometry)continue;let[a,b]=x.geometry.coordinates;let lat,lng;
+        if(Math.abs(a)>90){lng=a;lat=b}else{lat=a;lng=b}
+        if(Math.abs(lng)<90&&Math.abs(lat)>90)[lat,lng]=[lng,lat];
+        all.push({lat,lng,addr:pr.full_address||[pr.address_number,pr.full_road_name].filter(Boolean).join(' '),unit:pr.unit_value||'',num:(pr.address_number??'')+(pr.address_number_suffix||''),road:pr.full_road_name||'',sub:pr.suburb_locality||'',town:pr.town_city||''})}
+      $('hint').innerHTML='<span class="spin"></span>Loading '+all.length.toLocaleString()+'…';
+      if(f.length<page)break;start+=page;
+    }
+    if(ok)return all;
   }
-  return all;
+  throw new Error(lastErr);
 }
 async function fetchOsm(r,roadName){
   const poly=r.map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(' ');
