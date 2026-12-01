@@ -152,6 +152,11 @@ const sat=L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'}),
   L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd'})
 ]);
+// fall back to OpenStreetMap tiles if CARTO tiles are blocked or fail
+let okTiles=0,badTiles=0,swapped=false;
+base.on('tileload',()=>okTiles++);
+base.on('tileerror',()=>{badTiles++;if(!swapped&&okTiles===0&&badTiles>=3){swapped=true;base.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');base.options.subdomains='abc';base.options.maxNativeZoom=19;base.redraw()}});
+setTimeout(()=>{if(!swapped&&okTiles===0&&map.hasLayer(base)){swapped=true;base.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png');base.redraw()}},6000);
 let mode=store.get('view')||'map';
 function setView(v){mode=v;store.set('view',v);
   if(v==='sat'){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}
