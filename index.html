@@ -155,7 +155,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 .pills{max-width:60%}.pill{background:var(--card)}
 .p-acc{background:#e5484d22!important;color:#e5484d}.p-trp{background:#d9480f22!important;color:var(--trp)}.p-beh{background:#2f7cf622!important;color:#2f7cf6}
 #csum{border-radius:14px}
-.acts{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:6px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.acts [hidden]{display:none}
 .acts button{height:auto;min-height:56px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;border-radius:12px}
 .acts button svg{width:20px;height:20px;flex:none}
 .acts button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-size:13px}
@@ -228,8 +228,8 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
     </div>
     <div id="csum"></div>
     <div class="acts">
-      <button id="toCone" class="pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 17H5z"/><path d="M8.5 12h7M7 16h10"/></svg><span>Send to Coneline</span></button>
-      <button id="csv" title="Export CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>CSV</span></button>
+      <button id="toCone" class="pri" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 17H5z"/><path d="M8.5 12h7M7 16h10"/></svg><span>Send to Coneline</span></button>
+      <button id="csv" class="pri" title="Export CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>CSV</span></button>
       <button id="copy" title="Copy address list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copy list</span></button>
       <button id="clear" title="Clear everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Clear</span></button>
     </div>
@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v19</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v20</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
