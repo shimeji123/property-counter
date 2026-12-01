@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Property Counter NZ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+:root{--acc:#ff7a1a;--acc2:#ffb066;--ink:#0f1b2d;--mut:#64708a;--card:rgba(255,255,255,.94);--line:rgba(15,27,45,.1);--chip:#eef1f6}
+@media(prefers-color-scheme:dark){:root{--ink:#eef2f8;--mut:#98a3b8;--card:rgba(20,26,36,.94);--line:rgba(255,255,255,.1);--chip:#232b38}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);background:#0f1b2d}
+#map{position:fixed;inset:0;background:#dfe6ee}
+.leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.7)!important}
+.leaflet-draw{display:none}
+.leaflet-tooltip{font:500 12px Inter,sans-serif;border-radius:6px;border:0;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+/* top bar */
+.top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;gap:8px;z-index:1000}
+.glass{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 6px 24px rgba(10,20,40,.18);border-radius:14px}
+#search{flex:1;display:flex;align-items:center;padding:0 6px 0 14px;height:48px}
+#search input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);outline:none}
+.ib{width:48px;height:48px;display:grid;place-items:center;border:0;cursor:pointer;color:var(--ink);background:var(--card)}
+.ib svg{width:22px;height:22px}
+#search .ib{width:38px;height:38px;background:none;box-shadow:none}
+
+/* right tools */
+.tools{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 72px);display:flex;flex-direction:column;gap:8px;z-index:1000}
+.tools .ib{border-radius:14px;border:1px solid var(--line);box-shadow:0 6px 24px rgba(10,20,40,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ib.on{background:var(--ink);color:var(--card)}
+
+/* sheet */
+.sheet{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:1000;padding:14px;max-height:62vh;display:flex;flex-direction:column;gap:12px;border-radius:20px}
+@media(min-width:900px){.sheet{left:auto;right:16px;top:calc(76px);bottom:16px;width:380px;max-height:none}.tools{right:408px}}
+.draw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.draw button{height:52px;border:1.5px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);font:600 14px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.draw button svg{width:20px;height:20px}
+.draw button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.hint{font-size:13px;color:var(--mut);text-align:center;min-height:18px}
+.res{display:none;gap:12px;flex-direction:column;min-height:0}
+.res.show{display:flex}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.big{font-size:clamp(44px,12vw,60px);font-weight:800;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums;background:linear-gradient(135deg,var(--acc),#ff4d4d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lbl{font-size:13px;color:var(--mut)}
+.pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pill{background:var(--chip);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill b{font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:8px}
+.acts button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.acts button.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+#list{overflow:auto;min-height:0;border-top:1px solid var(--line);font-size:13.5px;-webkit-overflow-scrolling:touch}
+#list div{padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+#list div:hover{color:var(--acc)}
+.err{color:#e5484d;font-size:13px;font-weight:500}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--acc2);border-top-color:var(--acc);border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(1turn)}}
+
+/* settings dialog */
+#set{position:fixed;inset:0;z-index:2000;display:none;place-items:center;background:rgba(8,14,24,.45);padding:16px}
+#set.show{display:grid}
+#set .glass{width:min(440px,100%);padding:18px;display:flex;flex-direction:column;gap:12px}
+#set h2{margin:0;font-size:18px}
+#set label{font-size:13px;color:var(--mut);display:block;margin-bottom:5px}
+#set input,#set select{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:16px Inter,sans-serif;padding:0 12px}
+#set p{margin:0;font-size:12.5px;color:var(--mut)}
+#set a{color:var(--acc)}
+#sr{position:fixed;top:calc(env(safe-area-inset-top) + 66px);left:12px;right:72px;z-index:1001;display:none;flex-direction:column;overflow:hidden;max-height:50vh;overflow-y:auto}
+#sr.show{display:flex}
+#sr button{all:unset;cursor:pointer;padding:11px 14px;border-bottom:1px solid var(--line);font-size:14px}
+#sr button:last-child{border-bottom:0}
+#sr button small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr button:hover{background:var(--chip)}
+#roadBtn{display:none;height:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+#roadBtn.show{display:block}
+@media(min-width:900px){#sr{right:auto;width:min(520px,calc(100vw - 480px))}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="top">
+  <form id="search" class="glass">
+    <input id="q" placeholder="Search a road, suburb or address" aria-label="Search" enterkeyhint="search">
+    <button class="ib" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+  </form>
+  <button class="ib glass" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</div>
+
+<div id="sr" class="glass"></div>
+<div class="tools">
+  <button class="ib" id="bMap" aria-label="Map view" title="Map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+  <button class="ib" id="bSat" aria-label="Satellite view" title="Satellite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+  <button class="ib" id="bLoc" aria-label="My location" title="My location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+</div>
+
+<div class="sheet glass">
+  <div class="draw">
+    <button id="dPoly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m4 9 7-5 9 5-3 10H7z"/></svg>Shape</button>
+    <button id="dRect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Box</button>
+    <button id="dCirc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>Radius</button>
+  </div>
+  <button id="roadBtn"></button>
+  <div class="hint" id="hint">Pick a tool, then draw on the map</div>
+  <div class="err" id="err"></div>
+  <div class="res" id="res">
+    <div class="hero">
+      <div><div class="big" id="count">0</div><div class="lbl" id="countLbl">addresses</div></div>
+      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span></div>
+    </div>
+    <div class="acts">
+      <button class="pri" id="csv">Export CSV</button>
+      <button id="copy">Copy list</button>
+      <button id="clear">Clear</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<div id="set">
+  <div class="glass">
+    <h2>Settings</h2>
+    <div><label for="src">Data source</label>
+      <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
+    <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p style="margin-top:6px">Free from <a href="https://data.linz.govt.nz/my/api/">data.linz.govt.nz</a>. Saved on this device only.</p></div>
+    <p>Counts come from the national address register, not the imagery, so they stay right even if the satellite photo is offset. Sourced from the LINZ Data Service, CC BY 4.0.</p>
+    <div class="acts"><button class="pri" id="setDone">Done</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const DEFAULT_KEY='';
+const getKey=()=>(store.get('ldsKey')||DEFAULT_KEY).trim();
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+const ACC='#ff7a1a';
+
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([-41.2865,174.7762],16);
+const base=L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'});
+const sat=L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'}),
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd'})
+]);
+let mode=store.get('view')||'map';
+function setView(v){mode=v;store.set('view',v);
+  if(v==='sat'){map.removeLayer(base);sat.addTo(map)}else{map.removeLayer(sat);base.addTo(map)}
+  $('bMap').classList.toggle('on',v==='map');$('bSat').classList.toggle('on',v==='sat')}
+$('bMap').onclick=()=>setView('map');$('bSat').onclick=()=>setView('sat');setView(mode);
+
+const shapeStyle={color:ACC,weight:3,fillColor:ACC,fillOpacity:.12,dashArray:null};
+const drawn=new L.FeatureGroup().addTo(map);
+const pts=L.layerGroup().addTo(map);
+const tools={
+  dPoly:new L.Draw.Polygon(map,{allowIntersection:false,showArea:false,shapeOptions:shapeStyle,icon:new L.DivIcon({iconSize:new L.Point(14,14),className:'leaflet-div-icon leaflet-editing-icon'})}),
+  dRect:new L.Draw.Rectangle(map,{shapeOptions:shapeStyle,showArea:false}),
+  dCirc:new L.Draw.Circle(map,{shapeOptions:shapeStyle,showRadius:true,metric:true})
+};
+const hints={dPoly:'Tap each corner, then tap the first point to finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
+let active=null;
+function stopTools(){Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
+Object.keys(tools).forEach(id=>$(id).onclick=()=>{
+  const was=active===id;stopTools();if(was){$('hint').textContent='Pick a tool, then draw on the map';return}
+  active=id;$(id).classList.add('on');tools[id].enable();$('hint').textContent=hints[id]});
+
+let shape=null,results=[];
+map.on(L.Draw.Event.CREATED,e=>{stopTools();drawn.clearLayers();e.layer.setStyle(shapeStyle);drawn.addLayer(e.layer);shape=e.layer;run()});
+
+$('key').value=getKey();
+if(!getKey()&&$('src').value==='linz')setTimeout(()=>$('set').classList.add('show'),400);$('src').value=store.get('src')||'linz';
+const syncSrc=()=>{$('keyBox').style.display=$('src').value==='linz'?'':'none'};syncSrc();
+$('src').onchange=syncSrc;
+$('gear').onclick=()=>$('set').classList.add('show');
+$('setDone').onclick=()=>{store.set('src',$('src').value);store.set('ldsKey',$('key').value.trim());$('set').classList.remove('show');if(shape)run()};
+
+$('bLoc').onclick=()=>{if(!navigator.geolocation){$('err').textContent='Location not available.';return}
+  navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],17),()=>$('err').textContent='Couldn\'t get your location.',{enableHighAccuracy:true,timeout:10000})};
+
+function ring(layer){
+  if(layer instanceof L.Circle){const c=layer.getLatLng(),r=layer.getRadius(),out=[];
+    for(let i=0;i<72;i++){const a=i/72*2*Math.PI;out.push([c.lat+(r*Math.cos(a))/111320,c.lng+(r*Math.sin(a))/(111320*Math.cos(c.lat*Math.PI/180))])}return out}
+  let ll=layer.getLatLngs();while(Array.isArray(ll[0]))ll=ll[0];return ll.map(p=>[p.lat,p.lng]);
+}
+function inside(lat,lng,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[yi,xi]=r[i],[yj,xj]=r[j];if(((yi>lat)!==(yj>lat))&&lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)c=!c}return c}
+
+async function fetchLinz(r,roadName){
+  const key=getKey();
+  if(!key)throw new Error('Add your LINZ API key in Settings (top right), or switch to OpenStreetMap.');
+  const closed=[...r,r[0]].map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(',');
+  const all=[];let start=0;const page=10000;
+  while(true){
+    const u='https://data.linz.govt.nz/services;key='+encodeURIComponent(key)+'/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=layer-105689&outputFormat=json&srsName=EPSG:4326&count='+page+'&startIndex='+start+'&cql_filter='+encodeURIComponent('INTERSECTS(shape,POLYGON(('+closed+')))'+(roadName?" AND full_road_name='"+roadName.replace(/'/g,"''")+"'":''));
+    const res=await fetch(u);
+    if(!res.ok)throw new Error('LINZ returned '+res.status+(res.status===401||res.status===403?' – check your API key.':''));
+    const f=(await res.json()).features||[];
+    for(const x of f){const p=x.properties||{};let[lng,lat]=x.geometry.coordinates;if(Math.abs(lng)<90&&Math.abs(lat)>90)[lng,lat]=[lat,lng];
+      all.push({lat,lng,addr:p.full_address||[p.address_number,p.full_road_name].filter(Boolean).join(' '),unit:p.unit_value||'',num:(p.address_number??'')+(p.address_number_suffix||''),road:p.full_road_name||'',sub:p.suburb_locality||'',town:p.town_city||''})}
+    $('hint').innerHTML='<span class="spin"></span>Loading '+all.length.toLocaleString()+'…';
+    if(f.length<page)break;start+=page;
+  }
+  return all;
+}
+async function fetchOsm(r,roadName){
+  const poly=r.map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(' ');
+  const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent('[out:json][timeout:60];nwr["addr:housenumber"]'+(roadName?'["addr:street"="'+roadName.replace(/["\\]/g,'')+'"]':'')+'(poly:"'+poly+'");out center tags;')});
+  if(!res.ok)throw new Error('OpenStreetMap server returned '+res.status+'. Try again shortly.');
+  return (await res.json()).elements.map(e=>{const t=e.tags||{};return{lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,unit:t['addr:unit']||'',num:t['addr:housenumber'],road:t['addr:street']||'',sub:t['addr:suburb']||'',town:t['addr:city']||'',addr:((t['addr:unit']?t['addr:unit']+'/':'')+t['addr:housenumber']+' '+(t['addr:street']||'')).trim()}});
+}
+
+let runId=0,curRoad=null;
+async function run(roadName){
+  if(typeof roadName!=='string')roadName=null;
+  const id=++runId,r=ring(shape),src=store.get('src')||'linz';
+  $('err').textContent='';$('hint').innerHTML='<span class="spin"></span>Counting…';
+  try{
+    let rows=src==='linz'?await fetchLinz(r,roadName):await fetchOsm(r,roadName);
+    if(roadName){const n=roadName.toLowerCase();rows=rows.filter(x=>x.road.toLowerCase()===n)}
+    if(id!==runId)return;
+    const seen=new Set();
+    rows=rows.filter(x=>x.lat!=null&&inside(x.lat,x.lng,r)).filter(x=>{const k=x.addr+'|'+x.lat.toFixed(6);if(seen.has(k))return false;seen.add(k);return true});
+    rows.sort((a,b)=>a.road.localeCompare(b.road)||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.unit).localeCompare(String(b.unit),undefined,{numeric:true}));
+    results=rows;curRoad=roadName;render(src);
+  }catch(e){if(id!==runId)return;$('hint').textContent='';
+    $('err').textContent=(e instanceof TypeError?'Couldn\'t reach the data server. ':'')+e.message}
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function countUp(el,to){const t0=performance.now(),d=matchMedia('(prefers-reduced-motion: reduce)').matches?0:600;
+  const f=t=>{const k=d?Math.min(1,(t-t0)/d):1;el.textContent=Math.round(to*(1-Math.pow(1-k,3))).toLocaleString();if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function render(src){
+  const n=results.length;
+  $('res').classList.add('show');
+  countUp($('count'),n);
+  $('countLbl').textContent=(n===1?'address':'addresses')+(curRoad?' on '+curRoad:'')+' · '+(src==='linz'?'LINZ':'OSM')+' · '+new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
+  $('sBld').textContent=new Set(results.map(x=>x.road+'|'+x.num)).size.toLocaleString();
+  $('sUnit').textContent=results.filter(x=>x.unit).length.toLocaleString();
+  $('hint').textContent='';
+  $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
+  pts.clearLayers();
+  if(n<=5000)results.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:5,color:'#fff',weight:1.5,fillColor:ACC,fillOpacity:1}).bindTooltip(x.addr).addTo(pts));
+  ['csv','copy'].forEach(b=>$(b).disabled=!n);
+  map.fitBounds(shape.getBounds(),{paddingTopLeft:[20,80],paddingBottomRight:innerWidth>=900?[420,20]:[20,innerHeight*.45]});
+}
+$('list').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const x=results[i];map.setView([x.lat,x.lng],19);
+  pts.eachLayer(l=>{const p=l.getLatLng();if(p.lat===x.lat&&p.lng===x.lng)l.openTooltip()})};
+$('clear').onclick=()=>{roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();shape=null;results=[];$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
+const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng].map(q).join(','))).join('\n')};
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvText()],{type:'text/csv'}));a.download='addresses-in-area.csv';a.click()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(results.map(x=>x.addr).join('\n'));$('copy').textContent='Copied ✓'}catch(e){$('copy').textContent='Failed'}setTimeout(()=>$('copy').textContent='Copy list',1500)};
+
+const roadLayer=L.geoJSON(null,{style:{color:'#2f7cf6',weight:7,opacity:.75},pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color:'#2f7cf6'})}).addTo(map);
+let road=null;
+const short=d=>{const a=d.address||{};return[a.suburb||a.neighbourhood,a.city||a.town||a.village,a.county].filter(Boolean).join(', ')};
+$('search').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();$('err').textContent='';
+  try{const j=await(await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=nz&limit=6&addressdetails=1&polygon_geojson=1&polygon_threshold=0.00002&q='+encodeURIComponent(q))).json();
+    if(!j.length){$('err').textContent='Nothing found for that search.';return}
+    // merge duplicate road segments with the same name + locality
+    const seen=new Map();for(const d of j){const k=d.name+'|'+short(d);if(seen.has(k)&&d.category==='highway'){seen.get(k).more.push(d)}else if(!seen.has(k))seen.set(k,Object.assign(d,{more:[]}))}
+    const list=[...seen.values()];
+    if(list.length===1)return pick(list[0]);
+    $('sr').innerHTML=list.map((d,i)=>'<button data-i="'+i+'">'+esc(d.name||d.display_name.split(',')[0])+'<small>'+esc((d.category==='highway'?'Road · ':'')+(short(d)||d.display_name))+'</small></button>').join('');
+    $('sr').classList.add('show');
+    $('sr').onclick=ev=>{const b=ev.target.closest('button');if(b){$('sr').classList.remove('show');pick(list[+b.dataset.i])}};
+  }catch(err){$('err').textContent='Search unavailable right now.'}};
+$('q').oninput=()=>$('sr').classList.remove('show');
+map.on('click',()=>$('sr').classList.remove('show'));
+async function pick(d){
+  roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');
+  const parts=[d,...(d.more||[])];
+  // pull any other segments of the same road nearby so the whole road is highlighted
+  if(d.category==='highway'&&d.name){
+    try{const bb=d.boundingbox.map(Number),pad=.03;
+      const vb=[bb[2]-pad,bb[1]+pad,bb[3]+pad,bb[0]-pad].join(',');
+      const extra=await(await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=nz&limit=40&polygon_geojson=1&polygon_threshold=0.00002&bounded=1&viewbox='+vb+'&street='+encodeURIComponent(d.name))).json();
+      for(const x of extra)if(x.name===d.name&&x.category==='highway'&&!parts.some(p=>p.osm_id===x.osm_id))parts.push(x);
+    }catch(e){}
+  }
+  parts.forEach(p=>p.geojson&&roadLayer.addData(p.geojson));
+  const b=roadLayer.getBounds();
+  if(b.isValid())map.fitBounds(b,{maxZoom:18,paddingTopLeft:[20,80],paddingBottomRight:innerWidth>=900?[420,20]:[20,innerHeight*.45]});
+  else map.setView([+d.lat,+d.lon],17);
+  if(d.category==='highway'&&d.name&&b.isValid()){
+    road={name:d.name,bounds:b.pad(.08)};
+    $('roadBtn').textContent='Count addresses on '+d.name;$('roadBtn').classList.add('show');
+    $('hint').textContent='Or draw your own area';
+  }
+}
+$('roadBtn').onclick=()=>{if(!road)return;stopTools();drawn.clearLayers();
+  shape=L.rectangle(road.bounds,{color:'#2f7cf6',weight:1,dashArray:'4 6',fillOpacity:0,interactive:false}).addTo(drawn);
+  run(road.name)};
+}
+</script>
+</body>
+</html>
