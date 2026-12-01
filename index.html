@@ -108,6 +108,63 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 .crow{display:flex;align-items:center;gap:8px;font-size:13px}.crow span{flex:1}.crow input{flex:1;accent-color:#d9480f}.crow b{min-width:48px;text-align:right;color:var(--ink)}
 .cpin{width:26px;height:26px;border-radius:50%;background:#d9480f;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font:800 14px Inter,sans-serif}
 #csum{display:none;background:#d9480f14;border:1px solid #d9480f40;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}#csum.show{display:block}#csum b.n{font-size:26px;color:#d9480f;display:block;line-height:1.1}
+
+/* ---- v19 panel redesign ---- */
+.sbody>*{order:3;flex:none}.sbody>.modes{order:0}.sbody>#res{order:1}.sbody>.err{order:2}.sbody>#list{order:5}.sbody>#sites{order:6}#list:empty{display:none}
+:root{--acc2:#ff9a4d;--trp:#d9480f;--accf:#ff7a1a1f}
+.sheet{padding:0;gap:0;overflow:hidden}
+.sbody{overflow:auto;padding:4px 14px 14px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch;min-height:0}
+.grab{all:unset;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 14px 2px;cursor:pointer;flex:none}
+.grab i{width:38px;height:5px;border-radius:9px;background:var(--line);filter:brightness(1.6)}
+.grab span{font-size:13px;font-weight:600;color:var(--mut)}
+.sheet.min .sbody{display:none}.sheet.min .grab{padding:12px 14px}
+@media(min-width:900px){.grab{display:none}}
+.sec{display:flex;flex-direction:column;gap:10px}
+.sec h5{margin:0;font-size:11.5px;font-weight:600;color:var(--mut);letter-spacing:.02em}
+.modes{display:grid;grid-template-columns:1fr 1fr;background:var(--chip);border-radius:14px;padding:4px;gap:4px}
+.modes button{height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font:600 14px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,color .15s}
+.modes button svg{width:18px;height:18px;flex:none}
+.modes button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#mClose.on{color:var(--trp)}
+.draw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+@media(max-width:520px){.draw{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.draw button{height:auto;min-height:62px;padding:8px 2px;border:1px solid var(--line);border-radius:14px;background:var(--chip);color:var(--ink);font:600 12.5px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;transition:transform .12s,background .15s,border-color .15s}
+.draw button svg{width:24px;height:24px;flex:none;color:var(--acc)}
+.draw button span{white-space:nowrap}
+.draw button:active{transform:scale(.96)}
+.draw button.on{background:var(--acc);border-color:var(--acc);color:#fff}.draw button.on svg{color:#fff}
+#pc{gap:8px}#pc button{display:flex;align-items:center;justify-content:center;gap:6px}#pc svg{width:18px;height:18px}
+.hint{text-align:left;font-size:13px;min-height:0}
+.hint:empty{display:none}
+#roadBtn{height:46px;border-radius:14px}
+#sb{background:var(--chip);border-radius:12px;padding:6px 6px 6px 12px}
+#sb button{display:flex;align-items:center;gap:6px;height:36px}#sb svg{width:16px;height:16px}
+.opts{background:var(--chip);border-radius:14px;padding:10px 12px;gap:10px}
+#lb{font-size:14px;font-weight:600;color:var(--ink)}#lb span:first-child{flex:1}#lb .u{color:var(--mut);font-weight:500}
+#lb select,.crow select{height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;padding:0 8px}
+.tog{font-size:14px;align-items:center;flex-wrap:nowrap}
+.tog span{display:flex;flex-direction:column;gap:1px}.tog small{font-weight:400}
+#cOpt{display:none;background:#d9480f12;border:1px solid #d9480f40;border-radius:14px;padding:12px}#cOpt.show{display:flex}
+.pinb{height:auto;min-height:54px;border-radius:12px;justify-content:flex-start;padding:8px 14px;text-align:left;gap:12px}
+.pinb svg{width:26px;height:26px;flex:none}.pinb span{display:flex;flex-direction:column;font-size:15px}.pinb small{font-weight:500;font-size:12px;opacity:.85}
+.crow{font-size:13px;color:var(--mut)}.crow b{font-size:14px}
+.slider{width:100%;accent-color:var(--trp);margin:-4px 0 0}
+.res{gap:12px}
+.hero{background:var(--chip);border-radius:16px;padding:14px;align-items:center}
+.big{font-size:clamp(46px,13vw,64px)}
+.pills{max-width:60%}.pill{background:var(--card)}
+.p-acc{background:#e5484d22!important;color:#e5484d}.p-trp{background:#d9480f22!important;color:var(--trp)}.p-beh{background:#2f7cf622!important;color:#2f7cf6}
+#csum{border-radius:14px}
+.acts{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:6px}
+.acts button{height:auto;min-height:56px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;border-radius:12px}
+.acts button svg{width:20px;height:20px;flex:none}
+.acts button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-size:13px}
+#list{border-top:0;background:var(--chip);border-radius:14px;padding:2px 12px;max-height:40vh}
+#list div:last-child{border-bottom:0}
+#sites:empty{display:none}#sites{background:var(--chip);border-radius:14px;padding:4px 12px 8px}
+.err:empty{display:none}.err{background:#e5484d14;border-radius:12px;padding:8px 12px}
+@media(max-width:899px){.sheet{max-height:min(68vh,640px);display:flex;flex-direction:column}}
+@media(min-width:900px){.sheet{display:flex;flex-direction:column}.sbody{padding-top:14px}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -129,50 +186,62 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
   <button class="ib" id="bLoc" aria-label="My location" title="My location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
 </div>
 
-<div class="sheet glass">
-  <div class="modes" role="tablist"><button id="mNear" class="on">Nearby</button><button id="mClose">Road closure</button></div>
-  <div id="cOpt" class="copt">
-    <button id="dPin" class="pinb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Close road here</button>
-    <div class="crow"><span>Property range from road</span><input type="range" id="cRng" min="20" max="200" step="10"><b id="cRngO"></b></div>
-    <div class="crow"><span>Check for other way out within</span><select id="cRad"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="4000">4 km</option></select></div>
-    <small>Tap the road where it's closed. Everything whose only access is through that point is counted. Add more pins for more closures.</small>
-  </div>
-  <div class="draw">
-    <button id="dAB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7 16.5c4-1 3-7 10-9"/></svg>A→B</button>
-    <button id="dLine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 5 4 7-9"/></svg>Line</button>
-    <button id="dFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 17c3-6 5 2 8-3s4-8 6-6 1 7 4 6"/></svg>Free</button>
-    <button id="dPoly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m4 9 7-5 9 5-3 10H7z"/></svg>Shape</button>
-    <button id="dRect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Box</button>
-    <button id="dCirc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>Radius</button>
-  </div>
-  <button id="roadBtn"></button>
-  <div id="sb"><span id="sbTxt"></span><button id="sDel">Delete shape</button></div>
-  <div id="lb">Width each side of line <select id="lineBuf"><option>20</option><option selected>40</option><option>60</option><option>100</option><option>150</option></select> m</div>
-  <label class="tog"><input type="checkbox" id="rear"><span>Include back sections</span><small>(e.g. 12A, 2/12 behind the area)</small></label>
-  <div id="pc"><button id="pUndo">Undo point</button><button id="pDone" class="pri">Finish shape</button></div>
-  <div class="hint" id="hint">Pick a tool, then draw on the map</div>
+<div class="sheet glass" id="sheet">
+  <button class="grab" id="grab" aria-label="Collapse or expand panel"><i></i><span id="grabTxt"></span></button>
+  <div class="sbody">
+  <div class="modes" role="tablist"><button id="mNear" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>Nearby</button><button id="mClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="M9 7l-5 5 5 5"/><rect x="15" y="8" width="5" height="8" rx="1"/></svg>Road closure</button></div>
+
+  <section class="sec" id="cOpt">
+    <button id="dPin" class="pinb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-7.5 7-12a7 7 0 0 0-14 0c0 4.5 7 12 7 12z"/><path d="M9.5 6.5l5 5M14.5 6.5l-5 5"/></svg><span>Close road here<small>Tap the road where it's closed</small></span></button>
+    <div class="crow"><span>Property range from road</span><b id="cRngO"></b></div>
+    <input type="range" id="cRng" min="20" max="200" step="10" class="slider">
+    <div class="crow"><span>Look for another way out within</span><select id="cRad"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="4000">4 km</option></select></div>
+  </section>
+
+  <section class="sec">
+    <h5>Draw</h5>
+    <div class="draw">
+      <button id="dAB" title="Follow the road from A to B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="6" r="2.4"/><path d="M7.2 16.6C11 15 10 9 16.8 7.4"/></svg><span>A→B</span></button>
+      <button id="dLine" title="Tap points along the road"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 5 4 7-9"/><circle cx="3" cy="18" r="1.2" fill="currentColor"/><circle cx="21" cy="6" r="1.2" fill="currentColor"/></svg><span>Line</span></button>
+      <button id="dFree" title="Draw with your finger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 5 2 8-3s4-8 6-6 1 7 4 6"/></svg><span>Free</span></button>
+      <button id="dPoly" title="Tap each corner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 9 7-5 9 5-3 10H7z"/></svg><span>Shape</span></button>
+      <button id="dRect" title="Drag a box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg><span>Box</span></button>
+      <button id="dCirc" title="Drag out a radius"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg><span>Radius</span></button>
+    </div>
+    <div id="pc"><button id="pUndo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo point</button><button id="pDone" class="pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Finish</button></div>
+    <div class="hint" id="hint">Pick a tool, then draw on the map</div>
+    <button id="roadBtn"></button>
+    <div id="sb"><span id="sbTxt"></span><button id="sDel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button></div>
+  </section>
+
+  <section class="sec opts">
+    <div id="lb"><span>Width each side of line</span><select id="lineBuf"><option>20</option><option selected>40</option><option>60</option><option>100</option><option>150</option></select><span class="u">m</span></div>
+    <label class="tog"><input type="checkbox" id="rear"><span>Include back sections<small>12A, 2/12 and rear lots behind the area</small></span></label>
+  </section>
+
   <div class="err" id="err"></div>
-  <div class="res" id="res">
+
+  <section class="res" id="res">
     <div class="hero">
       <div><div class="big" id="count">0</div><div class="lbl" id="countLbl">addresses</div></div>
-      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill" id="pAcc" style="display:none;background:#e5484d22;color:#e5484d"><b id="sAcc">0</b> access affected</span><span class="pill" id="pTrp" style="display:none;background:#d9480f22;color:#d9480f"><b id="sTrp">0</b> no way out</span><span class="pill" id="pRear" style="display:none;background:#2f7cf622;color:#2f7cf6"><b id="sRear">0</b> behind</span></div>
+      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill p-acc" id="pAcc" style="display:none"><b id="sAcc">0</b> access</span><span class="pill p-trp" id="pTrp" style="display:none"><b id="sTrp">0</b> no way out</span><span class="pill p-beh" id="pRear" style="display:none"><b id="sRear">0</b> behind</span></div>
     </div>
     <div id="csum"></div>
     <div class="acts">
-      <button class="pri" id="csv">Export CSV</button>
-      <button id="copy">Copy list</button>
-      <button id="clear">Clear</button>
+      <button id="toCone" class="pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 17H5z"/><path d="M8.5 12h7M7 16h10"/></svg><span>Send to Coneline</span></button>
+      <button id="csv" title="Export CSV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>CSV</span></button>
+      <button id="copy" title="Copy address list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span>Copy list</span></button>
+      <button id="clear" title="Clear everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Clear</span></button>
     </div>
-    <div class="acts"><button id="toCone" class="pri" style="background:var(--acc);border-color:var(--acc)">Send to Coneline</button>
-    </div>
-    <div id="list"></div>
-    <div id="sites"></div>
+  </section>
+  <div id="list"></div>
+  <div id="sites"></div>
   </div>
 </div>
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v18</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v19</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -223,7 +292,7 @@ let active=null;
 function stopTools(){$('dPin')&&$('dPin').classList.remove('on');freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
 ['dAB','dFree',...Object.keys(tools)].forEach(id=>$(id).onclick=()=>{
   const was=active===id;stopTools();if(was){$('hint').textContent='Pick a tool, then draw on the map';return}
-  active=id;$(id).classList.add('on');if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine')$('pc').classList.add('show');$('hint').textContent=hints[id]});
+  active=id;$(id).classList.add('on');if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine')$('pc').classList.add('show');$('hint').textContent=hints[id]});
 
 let shape=null,results=[];  // shape = currently selected layer
 const hasShapes=()=>drawn.getLayers().length>0;
@@ -236,9 +305,9 @@ function selectShape(l){
 }
 function syncBar(){const n=drawn.getLayers().filter(l=>!l._road).length;
   $('sb').classList.toggle('show',n>0);
-  $('sbTxt').textContent=n+' '+(n===1?'shape':'shapes')+(shape?' · selected one shown with dots':' · tap one to edit');
+  $('sbTxt').textContent=n+' '+(n===1?'shape':'shapes')+(shape?' · editing the selected one':' · tap one to edit');
   $('sDel').disabled=!shape;$('sDel').style.opacity=shape?1:.4}
-function addShape(l){
+function addShape(l){$('sheet').classList.remove('min');
   drawn.eachLayer(x=>{if(x._road)drawn.removeLayer(x)});roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');
   l.setStyle(isLine(l)?lineStyle:shapeStyle);drawn.addLayer(l);selectShape(l);run();
 }
@@ -284,13 +353,16 @@ map.on('draw:editvertex draw:editmove draw:editresize',()=>{if(hasShapes())recou
 map.on(L.Draw.Event.CREATED,e=>{stopTools();
   addShape(e.layer)});
 
+
+$('grab').onclick=()=>{$('sheet').classList.toggle('min');syncGrab()};
+function syncGrab(){const m=$('sheet').classList.contains('min');$('grabTxt').textContent=m?(active?($('hint').textContent||'Drawing')+' · tap for tools':results.length?results.length.toLocaleString()+' addresses · tap to open':'Tap to open tools'):''}
 let mode2=store.get('mode')||'near';
 function setMode(m){mode2=m;store.set('mode',m);$('mNear').classList.toggle('on',m==='near');$('mClose').classList.toggle('on',m==='close');$('cOpt').classList.toggle('show',m==='close');if(hasShapes()&&!curRoad)run()}
 $('mNear').onclick=()=>setMode('near');$('mClose').onclick=()=>setMode('close');
 $('cRng').value=store.get('cRng')||'80';$('cRngO').textContent=$('cRng').value+' m';
 $('cRng').oninput=()=>{$('cRngO').textContent=$('cRng').value+' m'};
 $('cRng').onchange=()=>{store.set('cRng',$('cRng').value);if(hasShapes()&&mode2==='close')run()};
-$('dPin').onclick=()=>{const was=active==='dPin';stopTools();if(was)return;active='dPin';$('dPin').classList.add('on');$('hint').textContent='Tap the road where it is closed'};
+$('dPin').onclick=()=>{const was=active==='dPin';stopTools();if(was)return;active='dPin';if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();$('dPin').classList.add('on');$('hint').textContent='Tap the road where it is closed'};
 map.on('click',e=>{if(active!=='dPin')return;noDeselect=Date.now();stopTools();
   const c=L.circle(e.latlng,{radius:12,color:'#d9480f',weight:3,fillColor:'#d9480f',fillOpacity:.35});c._pin=true;addShape(c);
   const mk=L.marker(e.latlng,{icon:L.divIcon({className:'',html:'<div class="cpin">✕</div>',iconSize:[26,26],iconAnchor:[13,13]}),draggable:true}).addTo(pinL);
@@ -529,7 +601,7 @@ function countUp(el,to){const t0=performance.now(),d=matchMedia('(prefers-reduce
 function render(src){
   const n=results.length;
   $('res').classList.add('show');$('lb').classList.toggle('show',anyLine());
-  countUp($('count'),n);
+  countUp($('count'),n);syncGrab&&syncGrab();
   $('countLbl').textContent=(n===1?'address':'addresses')+(curRoad?' on '+curRoad:'')+' · '+(src==='osm'?'OSM':'LINZ')+' · '+new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
   $('sBld').textContent=new Set(results.map(x=>x.road+'|'+x.num)).size.toLocaleString();
   $('sUnit').textContent=results.filter(x=>x.unit).length.toLocaleString();
