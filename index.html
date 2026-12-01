@@ -107,6 +107,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 .pinb{height:46px;border:0;border-radius:12px;background:#d9480f;color:#fff;font:700 15px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.pinb svg{width:20px;height:20px}.pinb.on{outline:3px solid #d9480f55}
 .crow{display:flex;align-items:center;gap:8px;font-size:13px}.crow span{flex:1}.crow input{flex:1;accent-color:#d9480f}.crow b{min-width:48px;text-align:right;color:var(--ink)}
 .cpin{width:26px;height:26px;border-radius:50%;background:#d9480f;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font:800 14px Inter,sans-serif}
+#csum{display:none;background:#d9480f14;border:1px solid #d9480f40;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}#csum.show{display:block}#csum b.n{font-size:26px;color:#d9480f;display:block;line-height:1.1}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -156,6 +157,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
       <div><div class="big" id="count">0</div><div class="lbl" id="countLbl">addresses</div></div>
       <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill" id="pAcc" style="display:none;background:#e5484d22;color:#e5484d"><b id="sAcc">0</b> access affected</span><span class="pill" id="pTrp" style="display:none;background:#d9480f22;color:#d9480f"><b id="sTrp">0</b> no way out</span><span class="pill" id="pRear" style="display:none;background:#2f7cf622;color:#2f7cf6"><b id="sRear">0</b> behind</span></div>
     </div>
+    <div id="csum"></div>
     <div class="acts">
       <button class="pri" id="csv">Export CSV</button>
       <button id="copy">Copy list</button>
@@ -170,11 +172,9 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v16</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v17</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
-    <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <p style="margin-top:6px">Free from <a href="https://data.linz.govt.nz/my/api/">data.linz.govt.nz</a>. Saved on this device only.</p></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
     <p>Counts come from the national address register, not the imagery, so they stay right even if the satellite photo is offset. Sourced from the LINZ Data Service, CC BY 4.0.</p>
     <div class="acts"><button class="pri" id="setDone">Done</button></div>
@@ -187,8 +187,6 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 {
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const DEFAULT_KEY='';
-const getKey=()=>(store.get('ldsKey')||DEFAULT_KEY).trim();
 const dark=matchMedia('(prefers-color-scheme: dark)').matches;
 const ACC='#ff7a1a';
 
@@ -299,16 +297,15 @@ map.on('click',e=>{if(active!=='dPin')return;noDeselect=Date.now();stopTools();
   mk._c=c;c._mk=mk;mk.on('drag',()=>c.setLatLng(mk.getLatLng()));mk.on('dragend',()=>run());mk.on('click',()=>{noDeselect=Date.now();selectShape(c)})});
 $('cRad').value=store.get('cRad')||'2000';$('cRad').onchange=()=>{store.set('cRad',$('cRad').value);if(hasShapes()&&mode2==='close')run()};
 setTimeout(()=>{$('mNear').classList.toggle('on',mode2==='near');$('mClose').classList.toggle('on',mode2==='close');$('cOpt').classList.toggle('show',mode2==='close')});
-$('key').value=getKey();
 $('lineBuf').value=store.get('lineBuf')||'40';
 $('lineBuf').onchange=()=>{store.set('lineBuf',$('lineBuf').value);if(anyLine())run()};
 $('rear').checked=store.get('rear')==='1';
 $('rear').onchange=()=>{store.set('rear',$('rear').checked?'1':'0');if(hasShapes()&&!curRoad)run()};$('rearDist').value=store.get('rearDist')||'100';
-if(!getKey()&&$('src').value==='linz')setTimeout(()=>$('set').classList.add('show'),400);$('src').value=store.get('src')||'linz';
-const syncSrc=()=>{$('keyBox').style.display=$('src').value==='linz'?'':'none'};syncSrc();
+$('src').value=store.get('src')||'linz';
+const syncSrc=()=>{};
 $('src').onchange=syncSrc;
 $('gear').onclick=()=>$('set').classList.add('show');
-$('setDone').onclick=()=>{const hadAerial=true;store.set('rearDist',$('rearDist').value);store.set('src',$('src').value);store.set('ldsKey',$('key').value.trim());if(!hadAerial&&getKey()){location.reload();return}$('set').classList.remove('show');if(hasShapes())run()};
+$('setDone').onclick=()=>{store.set('rearDist',$('rearDist').value);store.set('src',$('src').value);$('set').classList.remove('show');if(hasShapes())run()};
 
 $('bLoc').onclick=()=>{if(!navigator.geolocation){$('err').textContent='Location not available.';return}
   navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],17),()=>$('err').textContent='Couldn\'t get your location.',{enableHighAccuracy:true,timeout:10000})};
@@ -343,33 +340,6 @@ function inside(lat,lng,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++
 const fetchT=(u,o={},ms=15000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
   return fetch(u,{...o,signal:c.signal}).catch(e=>{throw new Error(e.name==='AbortError'?'no answer after '+ms/1000+'s':(e.message||'network error'))}).finally(()=>clearTimeout(t))};
 const stage=t=>{$('hint').innerHTML='<span class="spin"></span>'+t};
-async function fetchLinz(r,roadName){
-  const key=getKey();
-  if(!key)throw new Error('no API key set');
-  const lats=r.map(p=>p[0]),lngs=r.map(p=>p[1]);
-  const box='bbox(shape,'+[Math.min(...lats),Math.min(...lngs),Math.max(...lats),Math.max(...lngs)].map(v=>v.toFixed(6)).join(',')+')';
-  const cql=box+(roadName?" AND full_road_name='"+roadName.replace(/'/g,"''")+"'":'');
-  const mk=id=>'https://data.linz.govt.nz/services;key='+encodeURIComponent(key)+'/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames='+id+'&outputFormat=json&srsName=EPSG:4326&cql_filter='+encodeURIComponent(cql);
-  const variants=[mk('layer-123113'),mk('layer-105689')];
-  const page=10000;let lastErr='';
-  for(const v of variants){
-    const all=[];let start=0,ok=true;
-    while(true){
-      stage('Asking LINZ…');const res=await fetchT(v+'&count='+page+(start?'&startIndex='+start:''));
-      if(!res.ok){let t='';try{t=(await res.text()).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160)}catch(e){}
-        lastErr='LINZ returned '+res.status+(t?': '+t:'')+(res.status===401||res.status===403?' – check your API key.':'');ok=false;break}
-      const f=(await res.json()).features||[];
-      for(const x of f){const pr=x.properties||{};if(!x.geometry)continue;let[a,b]=x.geometry.coordinates;let lat,lng;
-        if(Math.abs(a)>90){lng=a;lat=b}else{lat=a;lng=b}
-        if(Math.abs(lng)<90&&Math.abs(lat)>90)[lat,lng]=[lng,lat];
-        all.push({lat,lng,addr:pr.full_address||[pr.address_number,pr.full_road_name].filter(Boolean).join(' '),unit:pr.unit_value||'',num:(pr.address_number??'')+(pr.address_number_suffix||''),road:pr.full_road_name||'',sub:pr.suburb_locality||'',town:pr.town_city||''})}
-      $('hint').innerHTML='<span class="spin"></span>Loading '+all.length.toLocaleString()+'…';
-      if(f.length<page)break;start+=page;
-    }
-    if(ok)return all;
-  }
-  throw new Error(lastErr);
-}
 async function fetchArcgis(r,roadName){
   const svc='https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Addresses/FeatureServer/0/query';
   const ring=[...r,r[0]].map(([a,b])=>[+b.toFixed(6),+a.toFixed(6)]);
@@ -437,13 +407,12 @@ async function fetchOsm(r,roadName){
   throw new Error(last+' (all servers busy). Try again shortly.');
 }
 
-let runId=0,curRoad=null;
+let runId=0,curRoad=null,lastCloseMsg='';
 async function getAddr(fr,roadName,src){
   let rows,used=src,note='';
   if(src==='linz'){
     const errs=[];
-    try{rows=await fetchLinz(fr,roadName);used='linz-key'}catch(e){errs.push('LINZ key: '+e.message)}
-    if(!rows){try{rows=await fetchArcgis(fr,roadName);used='linz-public'}catch(e){errs.push('LINZ public: '+e.message)}}
+    try{rows=await fetchArcgis(fr,roadName);used='linz'}catch(e){errs.push('LINZ: '+e.message)}
     if(!rows){try{rows=await fetchOsm(fr,roadName);used='osm';note='LINZ unavailable – showing OpenStreetMap. ('+errs.join(' | ')+')'}catch(e){errs.push(e.message);throw new Error(errs.join(' | '))}}
   }else rows=await fetchOsm(fr,roadName);
   return{rows,used,note};
@@ -543,7 +512,7 @@ async function run(roadName){
       extra.forEach(x=>{x.rear=true;x.cat='behind'});
     }
     let cmsg='';trapL.clearLayers();
-    if(mode2==='close'&&!roadName){const ca=await closureAnalysis(id,src);if(!ca)return;cmsg=ca.msg;extra=extra.concat(ca.rows)}
+    lastCloseMsg='';if(mode2==='close'&&!roadName){const ca=await closureAnalysis(id,src);if(!ca)return;cmsg=ca.msg;lastCloseMsg=ca.msg;extra=extra.concat(ca.rows)}
     rows=inn.concat(extra).filter(x=>{const k=x.addr+'|'+x.lat.toFixed(6);if(seen.has(k))return false;seen.add(k);return true});
     rows.sort((a,b)=>a.road.localeCompare(b.road)||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.unit).localeCompare(String(b.unit),undefined,{numeric:true}));
     results=rows;curRoad=roadName;render(used);$('err').textContent=[note,cmsg].filter(Boolean).join(' ');
@@ -558,12 +527,15 @@ function render(src){
   const n=results.length;
   $('res').classList.add('show');$('lb').classList.toggle('show',anyLine());
   countUp($('count'),n);
-  $('countLbl').textContent=(n===1?'address':'addresses')+(curRoad?' on '+curRoad:'')+' · '+({'linz-key':'LINZ (key)','linz-public':'LINZ (public)',osm:'OSM'}[src]||'LINZ')+' · '+new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
+  $('countLbl').textContent=(n===1?'address':'addresses')+(curRoad?' on '+curRoad:'')+' · '+(src==='osm'?'OSM':'LINZ')+' · '+new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
   $('sBld').textContent=new Set(results.map(x=>x.road+'|'+x.num)).size.toLocaleString();
   $('sUnit').textContent=results.filter(x=>x.unit).length.toLocaleString();
   const na=results.filter(x=>x.cat==='access').length;$('sAcc').textContent=na.toLocaleString();$('pAcc').style.display=na?'':'none';
   const nt=results.filter(x=>x.cat==='trapped').length;$('sTrp').textContent=nt.toLocaleString();$('pTrp').style.display=nt?'':'none';
-  const nr=results.filter(x=>x.rear).length;$('sRear').textContent=nr.toLocaleString();$('pRear').style.display=nr?'':'none';
+  const nr=results.filter(x=>x.rear).length;
+  if(mode2==='close'&&!curRoad){const on=results.filter(x=>x.cat==='access').length,tr=results.filter(x=>x.cat==='trapped').length,aff=on+tr;
+    $('csum').innerHTML='<b class="n">'+aff.toLocaleString()+'</b>'+(aff===1?'property':'properties')+' affected by the closure<br>'+on.toLocaleString()+' on the closed section · '+tr.toLocaleString()+' with no other way out'+(lastCloseMsg?'<br><small>'+esc(lastCloseMsg)+'</small>':'');
+    $('csum').classList.add('show')}else $('csum').classList.remove('show');$('sRear').textContent=nr.toLocaleString();$('pRear').style.display=nr?'':'none';
   $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?(isLine(shape)||shape instanceof L.Polygon&&!(shape instanceof L.Rectangle)?'Drag dots to move · tap a dot to delete it · drag a small dot to add one':'Drag the dots to resize'):(hasShapes()?'Pick a tool to add another shape':'');syncBar();
   $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.cat==='access'?'<span class="tag t-acc">access</span>':x.cat==='trapped'?'<span class="tag t-trp">no way out</span>':x.rear?'<span class="tag t-beh">behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
   pts.clearLayers();
@@ -573,7 +545,7 @@ function render(src){
 }
 $('list').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const x=results[i];map.setView([x.lat,x.lng],19);
   pts.eachLayer(l=>{const p=l.getLatLng();if(p.lat===x.lat&&p.lng===x.lng)l.openTooltip()})};
-$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();pinL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
+$('clear').onclick=()=>{$('csum').classList.remove('show');abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();pinL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
 const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,category'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,{access:'access affected',inside:'in area',behind:'behind area',trapped:'no way out'}[x.cat]||''].map(q).join(','))).join('\n')};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvText()],{type:'text/csv'}));a.download='addresses-in-area.csv';a.click()};
 $('toCone').onclick=async()=>{
