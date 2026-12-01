@@ -103,6 +103,10 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 .modes button{height:38px;border:0;border-radius:9px;background:none;color:var(--mut);font:600 14px Inter,sans-serif;cursor:pointer}.modes button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .copt{display:none;font-size:13px;color:var(--mut);line-height:1.4}.copt.show{display:block}.copt select{height:30px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 13px Inter,sans-serif}
 .t-trp{background:#d9480f22;color:#d9480f}
+.copt.show{display:flex;flex-direction:column;gap:8px}
+.pinb{height:46px;border:0;border-radius:12px;background:#d9480f;color:#fff;font:700 15px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.pinb svg{width:20px;height:20px}.pinb.on{outline:3px solid #d9480f55}
+.crow{display:flex;align-items:center;gap:8px;font-size:13px}.crow span{flex:1}.crow input{flex:1;accent-color:#d9480f}.crow b{min-width:48px;text-align:right;color:var(--ink)}
+.cpin{width:26px;height:26px;border-radius:50%;background:#d9480f;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font:800 14px Inter,sans-serif}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -126,7 +130,12 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div class="sheet glass">
   <div class="modes" role="tablist"><button id="mNear" class="on">Nearby</button><button id="mClose">Road closure</button></div>
-  <div id="cOpt" class="copt">Draw a <b>Line</b> across the road where it's closed (or <b>A→B</b> along the closed section). Streets left with no way out are added. Search <select id="cRad"><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="4000">4 km</option></select> around it.</div>
+  <div id="cOpt" class="copt">
+    <button id="dPin" class="pinb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Close road here</button>
+    <div class="crow"><span>Property range from road</span><input type="range" id="cRng" min="20" max="200" step="10"><b id="cRngO"></b></div>
+    <div class="crow"><span>Check for other way out within</span><select id="cRad"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="4000">4 km</option></select></div>
+    <small>Tap the road where it's closed. Everything whose only access is through that point is counted. Add more pins for more closures.</small>
+  </div>
   <div class="draw">
     <button id="dAB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7 16.5c4-1 3-7 10-9"/></svg>A→B</button>
     <button id="dLine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 5 4 7-9"/></svg>Line</button>
@@ -161,7 +170,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v14</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v15</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -213,7 +222,7 @@ const tools={
 };
 const hints={dFree:'Draw with your finger. End where you started to make an area',dAB:'Tap the START point on the road, then the END point',dLine:'Tap points along the road, then tap Finish',dPoly:'Tap each corner, then tap Finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
 let active=null;
-function stopTools(){freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
+function stopTools(){$('dPin')&&$('dPin').classList.remove('on');freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
 ['dAB','dFree',...Object.keys(tools)].forEach(id=>$(id).onclick=()=>{
   const was=active===id;stopTools();if(was){$('hint').textContent='Pick a tool, then draw on the map';return}
   active=id;$(id).classList.add('on');if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine')$('pc').classList.add('show');$('hint').textContent=hints[id]});
@@ -224,7 +233,7 @@ const anyLine=()=>drawn.getLayers().some(l=>isLine(l));
 function selectShape(l){
   drawn.eachLayer(x=>{if(x.editing&&x.editing.enabled())x.editing.disable();x._sel=false;x.setStyle&&x.setStyle({dashArray:null})});
   shape=l||null;
-  if(shape){shape._sel=true;if(shape.editing&&!shape._ab&&!shape._road)shape.editing.enable();if(shape._ab||shape._road)shape.setStyle({dashArray:'2 8'})}
+  if(shape){shape._sel=true;if(shape.editing&&!shape._ab&&!shape._road&&!shape._pin)shape.editing.enable();if(shape._ab||shape._road)shape.setStyle({dashArray:'2 8'})}
   syncBar();
 }
 function syncBar(){const n=drawn.getLayers().filter(l=>!l._road).length;
@@ -253,7 +262,7 @@ async function abRoute(){
   if(!ll){ll=[[A.lat,A.lng],[B.lat,B.lng]];$('err').textContent='Couldn\'t follow the road – using a straight line between A and B.'}
   drawn.eachLayer(x=>{if(x._ab)drawn.removeLayer(x)});const pl=L.polyline(ll,lineStyle);pl._ab=true;addShape(pl);
 }
-$('sDel').onclick=()=>{if(!shape)return;if(shape._ab){abLayer.clearLayers();ab={a:null,b:null}}drawn.removeLayer(shape);shape=null;syncBar();if(hasShapes())run();else $('clear').onclick()};
+$('sDel').onclick=()=>{if(!shape)return;if(shape._ab){abLayer.clearLayers();ab={a:null,b:null}}if(shape._mk)pinL.removeLayer(shape._mk);drawn.removeLayer(shape);shape=null;syncBar();if(hasShapes())run();else $('clear').onclick()};
 $('pUndo').onclick=()=>tools[active]&&tools[active].deleteLastVertex();
 $('pDone').onclick=()=>{const t=tools[active];if(!t)return;const need=active==='dLine'?2:3;if(t._markers&&t._markers.length>=need)t.completeShape();else $('hint').textContent='Add at least '+need+' points first'};
 // ---- free draw
@@ -280,6 +289,14 @@ map.on(L.Draw.Event.CREATED,e=>{stopTools();
 let mode2=store.get('mode')||'near';
 function setMode(m){mode2=m;store.set('mode',m);$('mNear').classList.toggle('on',m==='near');$('mClose').classList.toggle('on',m==='close');$('cOpt').classList.toggle('show',m==='close');if(hasShapes()&&!curRoad)run()}
 $('mNear').onclick=()=>setMode('near');$('mClose').onclick=()=>setMode('close');
+$('cRng').value=store.get('cRng')||'80';$('cRngO').textContent=$('cRng').value+' m';
+$('cRng').oninput=()=>{$('cRngO').textContent=$('cRng').value+' m'};
+$('cRng').onchange=()=>{store.set('cRng',$('cRng').value);if(hasShapes()&&mode2==='close')run()};
+$('dPin').onclick=()=>{const was=active==='dPin';stopTools();if(was)return;active='dPin';$('dPin').classList.add('on');$('hint').textContent='Tap the road where it is closed'};
+map.on('click',e=>{if(active!=='dPin')return;noDeselect=Date.now();stopTools();
+  const c=L.circle(e.latlng,{radius:12,color:'#d9480f',weight:3,fillColor:'#d9480f',fillOpacity:.35});c._pin=true;addShape(c);
+  const mk=L.marker(e.latlng,{icon:L.divIcon({className:'',html:'<div class="cpin">✕</div>',iconSize:[26,26],iconAnchor:[13,13]}),draggable:true}).addTo(pinL);
+  mk._c=c;c._mk=mk;mk.on('drag',()=>c.setLatLng(mk.getLatLng()));mk.on('dragend',()=>run());mk.on('click',()=>{noDeselect=Date.now();selectShape(c)})});
 $('cRad').value=store.get('cRad')||'2000';$('cRad').onchange=()=>{store.set('cRad',$('cRad').value);if(hasShapes()&&mode2==='close')run()};
 setTimeout(()=>{$('mNear').classList.toggle('on',mode2==='near');$('mClose').classList.toggle('on',mode2==='close');$('cOpt').classList.toggle('show',mode2==='close')});
 $('key').value=getKey();
@@ -433,9 +450,10 @@ async function getAddr(fr,roadName,src){
 }
 // ---- road closure analysis: which streets lose their way out
 const trapL=L.layerGroup().addTo(map);
+const pinL=L.layerGroup().addTo(map);
 async function closureAnalysis(id,src){
   const shapes=drawn.getLayers().filter(l=>!l._road);if(!shapes.length)return{rows:[],msg:''};
-  const R=+(store.get('cRad')||2000);
+  const R=+(store.get('cRad')||2000),RNG=+(store.get('cRng')||80);
   const b=drawn.getBounds(),c=b.getCenter(),lat0=c.lat,kx=111320*Math.cos(lat0*Math.PI/180),ky=111320;
   const P=(la,ln)=>[(ln-c.lng)*kx,(la-lat0)*ky];
   const dy=R/ky,dx=R/kx,S=b.getSouth()-dy,N=b.getNorth()+dy,W=b.getWest()-dx,E=b.getEast()+dx;
@@ -480,7 +498,7 @@ async function closureAnalysis(id,src){
   if(!trappedEdges.length)return{rows:[],msg:'Every street still has a way out with this closure.',edges};
   // addresses around the trapped streets
   let xs=[],ys=[];trappedEdges.forEach(e=>{xs.push(e.pa[0],e.pb[0]);ys.push(e.pa[1],e.pb[1])});
-  const pad=120,ring2=[[Math.min(...ys)-pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.max(...xs)+pad],[Math.min(...ys)-pad,Math.max(...xs)+pad]].map(([y,x])=>U([x,y]));
+  const pad=RNG+30,ring2=[[Math.min(...ys)-pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.max(...xs)+pad],[Math.min(...ys)-pad,Math.max(...xs)+pad]].map(([y,x])=>U([x,y]));
   stage('Counting properties on those streets…');
   const got=await getAddr(ring2,null,src);if(id!==runId)return null;
   // nearest street for each address (grid index)
@@ -491,7 +509,7 @@ async function closureAnalysis(id,src){
   for(const x of got.rows){if(x.lat==null)continue;const p=P(x.lat,x.lng),ci2=Math.floor(p[0]/cell),cj=Math.floor(p[1]/cell);let best=1e9,be=null;
     const rn=(x.road||'').toLowerCase();
     for(let i=ci2-1;i<=ci2+1;i++)for(let j2=cj-1;j2<=cj+1;j2++)for(const k of G.get(key(i,j2))||[]){const e=edges[k];let d=segD(p,e.pa,e.pb);if(rn&&e.name&&e.name.toLowerCase()===rn)d-=25;if(d<best){best=d;be=e}}
-    if(!be||best>120)continue;
+    if(!be||best>RNG)continue;
     if(be.closed)out.push(Object.assign(x,{cat:'access'}));
     else if(comp.has(be.a)&&!escapes[comp.get(be.a)])out.push(Object.assign(x,{cat:'trapped'}));
   }
@@ -555,7 +573,7 @@ function render(src){
 }
 $('list').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const x=results[i];map.setView([x.lat,x.lng],19);
   pts.eachLayer(l=>{const p=l.getLatLng();if(p.lat===x.lat&&p.lng===x.lng)l.openTooltip()})};
-$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
+$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();pinL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
 const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,category'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,{access:'access affected',inside:'in area',behind:'behind area',trapped:'no way out'}[x.cat]||''].map(q).join(','))).join('\n')};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvText()],{type:'text/csv'}));a.download='addresses-in-area.csv';a.click()};
 $('toCone').onclick=async()=>{
