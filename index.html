@@ -134,7 +134,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
   <div id="cOpt" class="copt">
     <button id="dPin" class="pinb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Close road here</button>
     <div class="crow"><span>Property range from road</span><input type="range" id="cRng" min="20" max="200" step="10"><b id="cRngO"></b></div>
-    <div class="crow"><span>Check for other way out within</span><select id="cRad"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="4000">4 km</option></select></div>
+    <div class="crow"><span>Check for other way out within</span><select id="cRad"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="4000">4 km</option></select></div>
     <small>Tap the road where it's closed. Everything whose only access is through that point is counted. Add more pins for more closures.</small>
   </div>
   <div class="draw">
@@ -172,7 +172,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v17</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v18</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -295,7 +295,7 @@ map.on('click',e=>{if(active!=='dPin')return;noDeselect=Date.now();stopTools();
   const c=L.circle(e.latlng,{radius:12,color:'#d9480f',weight:3,fillColor:'#d9480f',fillOpacity:.35});c._pin=true;addShape(c);
   const mk=L.marker(e.latlng,{icon:L.divIcon({className:'',html:'<div class="cpin">✕</div>',iconSize:[26,26],iconAnchor:[13,13]}),draggable:true}).addTo(pinL);
   mk._c=c;c._mk=mk;mk.on('drag',()=>c.setLatLng(mk.getLatLng()));mk.on('dragend',()=>run());mk.on('click',()=>{noDeselect=Date.now();selectShape(c)})});
-$('cRad').value=store.get('cRad')||'2000';$('cRad').onchange=()=>{store.set('cRad',$('cRad').value);if(hasShapes()&&mode2==='close')run()};
+$('cRad').value=store.get('cRad')||'1000';$('cRad').onchange=()=>{store.set('cRad',$('cRad').value);if(hasShapes()&&mode2==='close')run()};
 setTimeout(()=>{$('mNear').classList.toggle('on',mode2==='near');$('mClose').classList.toggle('on',mode2==='close');$('cOpt').classList.toggle('show',mode2==='close')});
 $('lineBuf').value=store.get('lineBuf')||'40';
 $('lineBuf').onchange=()=>{store.set('lineBuf',$('lineBuf').value);if(anyLine())run()};
@@ -361,16 +361,24 @@ async function fetchArcgis(r,roadName){
   }
   return all;
 }
+// Ask every Overpass server at once; use the first good answer, cancel the rest
+const OVP=['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q,ms=40000){
+  const ctl=OVP.map(()=>new AbortController()),t=setTimeout(()=>ctl.forEach(c=>c.abort()),ms);let errs=[];
+  try{return await Promise.any(OVP.map((h,i)=>fetch(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ctl[i].signal})
+      .then(async r=>{if(!r.ok)throw new Error(new URL(h).host+' '+r.status);const j=await r.json();if(j.remark&&/runtime error|timed out/i.test(j.remark)&&!(j.elements||[]).length)throw new Error('timed out');ctl.forEach((c,k)=>k!==i&&c.abort());return j})
+      .catch(e=>{errs.push(e.name==='AbortError'?'no answer':e.message);throw e})))}
+  catch(e){throw new Error('OpenStreetMap servers busy ('+[...new Set(errs)].join(', ')+'). Try again shortly.')}
+  finally{clearTimeout(t)}
+}
 let sites=[];
 const SENS={school:'School',kindergarten:'Kindergarten',childcare:'Childcare',college:'College',university:'University',hospital:'Hospital',clinic:'Medical clinic',doctors:'Doctors',dentist:'Dentist',pharmacy:'Pharmacy',nursing_home:'Rest home',social_facility:'Care facility',place_of_worship:'Place of worship',fire_station:'Fire station',police:'Police',ambulance_station:'Ambulance',community_centre:'Community centre',library:'Library',bus_station:'Bus station'};
 async function loadSites(fr,sel,id){
   sites=[];$('sites').innerHTML='<h4><span class="spin"></span>Looking for businesses and sensitive sites…</h4>';
   const la=fr.map(p=>p[0]),lo=fr.map(p=>p[1]),bb=[Math.min(...la),Math.min(...lo),Math.max(...la),Math.max(...lo)].map(v=>v.toFixed(6)).join(',');
   const q='[out:json][timeout:40];(nwr["amenity"~"^('+Object.keys(SENS).join('|')+')$"]('+bb+');nwr["healthcare"]('+bb+');nwr["shop"]('+bb+');nwr["office"]('+bb+');nwr["craft"]('+bb+');nwr["amenity"~"^(cafe|restaurant|fast_food|pub|bar|bank|fuel|car_wash|post_office|marketplace)$"]('+bb+'););out center tags;';
-  const hosts=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-  for(const h of hosts){
-    try{const res=await fetchT(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},20000);
-      if(!res.ok)continue;const j=await res.json();if(id!==runId)return;
+  {
+    try{const j=await overpass(q,30000);if(id!==runId)return;
       const seen=new Set();
       sites=j.elements.map(e=>{const t=e.tags||{},lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;
         const sens=SENS[t.amenity]||(t.healthcare?'Medical':'');
@@ -396,15 +404,11 @@ function renderSites(){
 async function fetchOsm(r,roadName){
   const poly=r.map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(' ');
   const q='[out:json][timeout:60];nwr["addr:housenumber"]'+(roadName?'["addr:street"="'+roadName.replace(/["\\]/g,'')+'"]':'')+'(poly:"'+poly+'");out center tags;';
-  const hosts=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-  let last='';
-  for(const h of hosts){
-    try{stage('Asking OpenStreetMap ('+new URL(h).host+')…');const res=await fetchT(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
-      if(!res.ok){last='OpenStreetMap '+res.status;continue}
-      return (await res.json()).elements.map(e=>{const t=e.tags||{};return{lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,unit:t['addr:unit']||'',num:t['addr:housenumber'],road:t['addr:street']||'',sub:t['addr:suburb']||'',town:t['addr:city']||'',addr:((t['addr:unit']?t['addr:unit']+'/':'')+t['addr:housenumber']+' '+(t['addr:street']||'')).trim()}});
-    }catch(e){last='OpenStreetMap '+e.message}
+  {
+    {stage('Asking OpenStreetMap…');const j=await overpass(q,40000);
+      return j.elements.map(e=>{const t=e.tags||{};return{lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,unit:t['addr:unit']||'',num:t['addr:housenumber'],road:t['addr:street']||'',sub:t['addr:suburb']||'',town:t['addr:city']||'',addr:((t['addr:unit']?t['addr:unit']+'/':'')+t['addr:housenumber']+' '+(t['addr:street']||'')).trim()}});
+    }
   }
-  throw new Error(last+' (all servers busy). Try again shortly.');
 }
 
 let runId=0,curRoad=null,lastCloseMsg='';
@@ -422,17 +426,16 @@ const trapL=L.layerGroup().addTo(map);
 const pinL=L.layerGroup().addTo(map);
 async function closureAnalysis(id,src){
   const shapes=drawn.getLayers().filter(l=>!l._road);if(!shapes.length)return{rows:[],msg:''};
-  const R=+(store.get('cRad')||2000),RNG=+(store.get('cRng')||80);
+  const R=+(store.get('cRad')||1000),RNG=+(store.get('cRng')||80);
   const b=drawn.getBounds(),c=b.getCenter(),lat0=c.lat,kx=111320*Math.cos(lat0*Math.PI/180),ky=111320;
   const P=(la,ln)=>[(ln-c.lng)*kx,(la-lat0)*ky];
   const dy=R/ky,dx=R/kx,S=b.getSouth()-dy,N=b.getNorth()+dy,W=b.getWest()-dx,E=b.getEast()+dx;
   stage('Loading roads around the closure…');
-  const q='[out:json][timeout:60];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]['+'"access"!~"^(no|private)$"]('+[S,W,N,E].map(v=>v.toFixed(6)).join(',')+');out body;>;out skel qt;';
-  const hosts=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-  let j=null;
-  for(const h of hosts){try{const res=await fetchT(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},30000);if(res.ok){j=await res.json();break}}catch(e){}}
+  const q='[out:json][timeout:45];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]["service"!~"^(parking_aisle|drive-through|driveway)$"]['+'"access"!~"^(no|private)$"]('+[S,W,N,E].map(v=>v.toFixed(6)).join(',')+');out body;>;out skel qt;';
+  let j=null,oerr='';
+  try{j=await overpass(q,45000)}catch(e){oerr=e.message}
   if(id!==runId)return null;
-  if(!j)return{rows:[],msg:'Couldn\'t load the road network (OpenStreetMap busy) – showing nearby only. Try again shortly.'};
+  if(!j)return{rows:[],msg:'Couldn\'t load the road network: '+oerr+' Showing nearby only.'};
   stage('Working out which streets have no way out…');
   const nodes=new Map(),ways=[];
   for(const e of j.elements){if(e.type==='node')nodes.set(e.id,P(e.lat,e.lon));else if(e.type==='way')ways.push(e)}
