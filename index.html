@@ -79,6 +79,11 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 #roadBtn{display:none;height:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
 #roadBtn.show{display:block}
 @media(min-width:900px){#sr{right:auto;width:min(520px,calc(100vw - 480px))}}
+.leaflet-editing-icon,.leaflet-touch-icon{border-radius:50%!important;border:3px solid #fff!important;background:var(--acc)!important;box-shadow:0 1px 6px rgba(0,0,0,.35);width:22px!important;height:22px!important;margin-left:-11px!important;margin-top:-11px!important}
+.leaflet-marker-icon.leaflet-div-icon.leaflet-editing-icon[style*="opacity: 0.6"]{width:16px!important;height:16px!important;margin-left:-8px!important;margin-top:-8px!important;background:#fff!important;border-color:var(--acc)!important}
+#pc{display:none;gap:8px}#pc.show{display:flex}
+#pc button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+#pc button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -107,6 +112,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
     <button id="dCirc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>Radius</button>
   </div>
   <button id="roadBtn"></button>
+  <div id="pc"><button id="pUndo">Undo point</button><button id="pDone" class="pri">Finish shape</button></div>
   <div class="hint" id="hint">Pick a tool, then draw on the map</div>
   <div class="err" id="err"></div>
   <div class="res" id="res">
@@ -171,15 +177,23 @@ const tools={
   dRect:new L.Draw.Rectangle(map,{shapeOptions:shapeStyle,showArea:false}),
   dCirc:new L.Draw.Circle(map,{shapeOptions:shapeStyle,showRadius:true,metric:true})
 };
-const hints={dPoly:'Tap each corner, then tap the first point to finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
+const hints={dPoly:'Tap each corner, then tap Finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
 let active=null;
-function stopTools(){Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
+function stopTools(){$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
 Object.keys(tools).forEach(id=>$(id).onclick=()=>{
   const was=active===id;stopTools();if(was){$('hint').textContent='Pick a tool, then draw on the map';return}
-  active=id;$(id).classList.add('on');tools[id].enable();$('hint').textContent=hints[id]});
+  active=id;$(id).classList.add('on');tools[id].enable();if(id==='dPoly')$('pc').classList.add('show');$('hint').textContent=hints[id]});
 
 let shape=null,results=[];
-map.on(L.Draw.Event.CREATED,e=>{stopTools();drawn.clearLayers();e.layer.setStyle(shapeStyle);drawn.addLayer(e.layer);shape=e.layer;run()});
+$('pUndo').onclick=()=>tools.dPoly.deleteLastVertex();
+$('pDone').onclick=()=>{const t=tools.dPoly;if(t._markers&&t._markers.length>=3)t.completeShape();else $('hint').textContent='Add at least 3 points first'};
+let editTimer=null;
+const recountSoon=()=>{clearTimeout(editTimer);$('hint').textContent='Adjusting…';editTimer=setTimeout(()=>shape&&run(),500)};
+map.on('draw:editvertex draw:editmove draw:editresize',e=>{if(shape&&drawn.hasLayer(shape))recountSoon()});
+map.on(L.Draw.Event.CREATED,e=>{stopTools();roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');
+  drawn.clearLayers();e.layer.setStyle(shapeStyle);drawn.addLayer(e.layer);shape=e.layer;
+  if(shape.editing){shape.editing.enable()}
+  run()});
 
 $('key').value=getKey();
 if(!getKey()&&$('src').value==='linz')setTimeout(()=>$('set').classList.add('show'),400);$('src').value=store.get('src')||'linz';
@@ -248,7 +262,7 @@ function render(src){
   $('countLbl').textContent=(n===1?'address':'addresses')+(curRoad?' on '+curRoad:'')+' · '+(src==='linz'?'LINZ':'OSM')+' · '+new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
   $('sBld').textContent=new Set(results.map(x=>x.road+'|'+x.num)).size.toLocaleString();
   $('sUnit').textContent=results.filter(x=>x.unit).length.toLocaleString();
-  $('hint').textContent='';
+  $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?'Drag the dots to adjust the area':'';
   $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
   pts.clearLayers();
   if(n<=5000)results.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:5,color:'#fff',weight:1.5,fillColor:ACC,fillOpacity:1}).bindTooltip(x.addr).addTo(pts));
