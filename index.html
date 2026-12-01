@@ -97,6 +97,8 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 .leaflet-container.freeing{cursor:crosshair;touch-action:none}
 #lb{display:none;align-items:center;gap:8px;font-size:14px;font-weight:600}#lb.show{display:flex}
 #lb select{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 15px Inter,sans-serif;padding:0 8px}
+#sites{font-size:13.5px}#sites h4{margin:10px 0 4px;font-size:13px;color:var(--mut);font-weight:600}#sites div{padding:6px 2px;border-bottom:1px solid var(--line)}#sites small{color:var(--mut)}
+.tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:6px}.t-acc{background:#e5484d22;color:#e5484d}.t-beh{background:#2f7cf622;color:#2f7cf6}.t-sen{background:#ffb02022;color:#c77700}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -137,20 +139,23 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
   <div class="res" id="res">
     <div class="hero">
       <div><div class="big" id="count">0</div><div class="lbl" id="countLbl">addresses</div></div>
-      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill" id="pRear" style="display:none;background:#2f7cf622;color:#2f7cf6"><b id="sRear">0</b> behind</span></div>
+      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill" id="pAcc" style="display:none;background:#e5484d22;color:#e5484d"><b id="sAcc">0</b> access affected</span><span class="pill" id="pRear" style="display:none;background:#2f7cf622;color:#2f7cf6"><b id="sRear">0</b> behind</span></div>
     </div>
     <div class="acts">
       <button class="pri" id="csv">Export CSV</button>
       <button id="copy">Copy list</button>
       <button id="clear">Clear</button>
     </div>
+    <div class="acts"><button id="toCone" class="pri" style="background:var(--acc);border-color:var(--acc)">Send to Coneline</button>
+    </div>
     <div id="list"></div>
+    <div id="sites"></div>
   </div>
 </div>
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v12</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v13</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -358,6 +363,38 @@ async function fetchArcgis(r,roadName){
   }
   return all;
 }
+let sites=[];
+const SENS={school:'School',kindergarten:'Kindergarten',childcare:'Childcare',college:'College',university:'University',hospital:'Hospital',clinic:'Medical clinic',doctors:'Doctors',dentist:'Dentist',pharmacy:'Pharmacy',nursing_home:'Rest home',social_facility:'Care facility',place_of_worship:'Place of worship',fire_station:'Fire station',police:'Police',ambulance_station:'Ambulance',community_centre:'Community centre',library:'Library',bus_station:'Bus station'};
+async function loadSites(fr,sel,id){
+  sites=[];$('sites').innerHTML='<h4><span class="spin"></span>Looking for businesses and sensitive sites…</h4>';
+  const la=fr.map(p=>p[0]),lo=fr.map(p=>p[1]),bb=[Math.min(...la),Math.min(...lo),Math.max(...la),Math.max(...lo)].map(v=>v.toFixed(6)).join(',');
+  const q='[out:json][timeout:40];(nwr["amenity"~"^('+Object.keys(SENS).join('|')+')$"]('+bb+');nwr["healthcare"]('+bb+');nwr["shop"]('+bb+');nwr["office"]('+bb+');nwr["craft"]('+bb+');nwr["amenity"~"^(cafe|restaurant|fast_food|pub|bar|bank|fuel|car_wash|post_office|marketplace)$"]('+bb+'););out center tags;';
+  const hosts=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  for(const h of hosts){
+    try{const res=await fetchT(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},20000);
+      if(!res.ok)continue;const j=await res.json();if(id!==runId)return;
+      const seen=new Set();
+      sites=j.elements.map(e=>{const t=e.tags||{},lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;
+        const sens=SENS[t.amenity]||(t.healthcare?'Medical':'');
+        const kind=sens||(t.shop?'Shop ('+t.shop.replace(/_/g,' ')+')':t.office?'Office':t.craft?'Business ('+t.craft+')':(t.amenity||'').replace(/_/g,' '));
+        return{name:t.name||kind,kind,cat:sens?'sensitive':'business',lat,lng,addr:[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ')}})
+        .filter(x=>x.lat!=null&&sel.has(x.lat,x.lng)).filter(x=>{const k=x.name+x.lat.toFixed(5);if(seen.has(k))return false;seen.add(k);return true});
+      sites.sort((a,b)=>(a.cat==='sensitive'?0:1)-(b.cat==='sensitive'?0:1)||a.name.localeCompare(b.name));
+      renderSites();return;
+    }catch(e){}
+  }
+  if(id===runId)$('sites').innerHTML='<h4>Businesses and sensitive sites: couldn\'t reach OpenStreetMap (try Recount)</h4>';
+}
+const siteL=L.layerGroup().addTo(map);
+function renderSites(){
+  siteL.clearLayers();
+  const sv=sites.filter(x=>x.cat==='sensitive'),bz=sites.filter(x=>x.cat==='business');
+  const row=x=>'<div>'+esc(x.name)+(x.cat==='sensitive'?'<span class="tag t-sen">'+esc(x.kind)+'</span>':'')+(x.addr||x.cat==='business'?'<br><small>'+esc([x.cat==='business'&&x.name!==x.kind?x.kind:'',x.addr].filter(Boolean).join(' · '))+'</small>':'')+'</div>';
+  $('sites').innerHTML=(sv.length?'<h4>Sensitive sites ('+sv.length+')</h4>'+sv.map(row).join(''):'<h4>No sensitive sites found (schools, medical, care, emergency)</h4>')
+    +(bz.length?'<h4>Businesses ('+bz.length+')</h4>'+bz.map(row).join(''):'<h4>No businesses found</h4>')
+    +'<h4 style="font-weight:400">Sites from OpenStreetMap, so check locally for anything missing.</h4>';
+  sites.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:7,color:'#fff',weight:2,fillColor:x.cat==='sensitive'?'#e0a000':'#8e4ec6',fillOpacity:1}).bindTooltip(x.name+' ('+x.kind+')').addTo(siteL));
+}
 async function fetchOsm(r,roadName){
   const poly=r.map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(' ');
   const q='[out:json][timeout:60];nwr["addr:housenumber"]'+(roadName?'["addr:street"="'+roadName.replace(/["\\]/g,'')+'"]':'')+'(poly:"'+poly+'");out center tags;';
@@ -394,6 +431,8 @@ async function run(roadName){
     const seen=new Set();
     rows=rows.filter(x=>x.lat!=null);
     const inn=rows.filter(x=>sel.has(x.lat,x.lng));
+    const lineSels=drawn.getLayers().filter(l=>isLine(l)).map(selection);
+    inn.forEach(x=>{x.cat=lineSels.some(t=>t.has(x.lat,x.lng))?'access':'inside'});
     let extra=[];
     if(rearOn){
       // number range per road + side (odd/even) covered by the selection
@@ -402,11 +441,12 @@ async function run(roadName){
         const v=rng[k]||(rng[k]=[n,n]);v[0]=Math.min(v[0],n);v[1]=Math.max(v[1],n);nums.add(x.road.toLowerCase()+'|'+n)}
       extra=rows.filter(x=>{if(sel.has(x.lat,x.lng))return false;const n=parseInt(x.num);if(!x.road||isNaN(n))return false;
         const rd=x.road.toLowerCase();if(nums.has(rd+'|'+n))return true;const v=rng[rd+'|'+(n%2)];return !!v&&n>=v[0]&&n<=v[1]});
-      extra.forEach(x=>x.rear=true);
+      extra.forEach(x=>{x.rear=true;x.cat='behind'});
     }
     rows=inn.concat(extra).filter(x=>{const k=x.addr+'|'+x.lat.toFixed(6);if(seen.has(k))return false;seen.add(k);return true});
     rows.sort((a,b)=>a.road.localeCompare(b.road)||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.unit).localeCompare(String(b.unit),undefined,{numeric:true}));
     results=rows;curRoad=roadName;render(used);$('err').textContent=note;
+    loadSites(fr,sel,id);
   }catch(e){if(id!==runId)return;$('hint').textContent='';
     $('err').textContent=(e instanceof TypeError?'Couldn\'t reach the data server. ':'')+e.message}
 }
@@ -420,9 +460,10 @@ function render(src){
   $('countLbl').textContent=(n===1?'address':'addresses')+(curRoad?' on '+curRoad:'')+' · '+(src==='linz'?'LINZ':'OSM')+' · '+new Date().toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
   $('sBld').textContent=new Set(results.map(x=>x.road+'|'+x.num)).size.toLocaleString();
   $('sUnit').textContent=results.filter(x=>x.unit).length.toLocaleString();
+  const na=results.filter(x=>x.cat==='access').length;$('sAcc').textContent=na.toLocaleString();$('pAcc').style.display=na?'':'none';
   const nr=results.filter(x=>x.rear).length;$('sRear').textContent=nr.toLocaleString();$('pRear').style.display=nr?'':'none';
   $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?(isLine(shape)||shape instanceof L.Polygon&&!(shape instanceof L.Rectangle)?'Drag dots to move · tap a dot to delete it · drag a small dot to add one':'Drag the dots to resize'):(hasShapes()?'Pick a tool to add another shape':'');syncBar();
-  $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.rear?' <span style="color:#2f7cf6;font-size:12px">· behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
+  $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.cat==='access'?'<span class="tag t-acc">access</span>':x.rear?'<span class="tag t-beh">behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
   pts.clearLayers();
   if(n<=5000)results.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:5,color:'#fff',weight:1.5,fillColor:x.rear?'#2f7cf6':ACC,fillOpacity:1}).bindTooltip(x.addr+(x.rear?' (behind)':'')).addTo(pts));
   ['csv','copy'].forEach(b=>$(b).disabled=!n);
@@ -430,9 +471,16 @@ function render(src){
 }
 $('list').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const x=results[i];map.setView([x.lat,x.lng],19);
   pts.eachLayer(l=>{const p=l.getLatLng();if(p.lat===x.lat&&p.lng===x.lng)l.openTooltip()})};
-$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
-const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,behind_area'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,x.rear?'yes':''].map(q).join(','))).join('\n')};
+$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
+const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,category'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,{access:'access affected',inside:'in area',behind:'behind area'}[x.cat]||''].map(q).join(','))).join('\n')};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvText()],{type:'text/csv'}));a.download='addresses-in-area.csv';a.click()};
+$('toCone').onclick=async()=>{
+  const lab={access:'Access affected',inside:'In area',behind:'Behind area'};
+  const pkg={kind:'coneline-affected',v:1,at:new Date().toISOString(),source:'Property counter · '+($('countLbl').textContent.split('·')[1]||'').trim(),
+    props:results.map(x=>({a:x.addr,u:x.unit,n:x.num,r:x.road,s:x.sub,t:x.town,lat:+x.lat.toFixed(6),lng:+x.lng.toFixed(6),c:x.cat||'inside'})),
+    sites:sites.map(x=>({n:x.name,k:x.kind,c:x.cat,a:x.addr,lat:+x.lat.toFixed(6),lng:+x.lng.toFixed(6)}))};
+  try{await navigator.clipboard.writeText(JSON.stringify(pkg));$('toCone').textContent='Copied, paste in Coneline ✓'}catch(e){$('toCone').textContent='Copy failed'}
+  setTimeout(()=>$('toCone').textContent='Send to Coneline',2500)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(results.map(x=>x.addr).join('\n'));$('copy').textContent='Copied ✓'}catch(e){$('copy').textContent='Failed'}setTimeout(()=>$('copy').textContent='Copy list',1500)};
 
 const roadLayer=L.geoJSON(null,{style:{color:'#2f7cf6',weight:7,opacity:.75},pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color:'#2f7cf6'})}).addTo(map);
