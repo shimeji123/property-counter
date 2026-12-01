@@ -132,7 +132,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings</h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v7</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -214,6 +214,9 @@ function ring(layer){
 }
 function inside(lat,lng,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[yi,xi]=r[i],[yj,xj]=r[j];if(((yi>lat)!==(yj>lat))&&lng<(xj-xi)*(lat-yi)/(yj-yi)+xi)c=!c}return c}
 
+const fetchT=(u,o={},ms=15000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
+  return fetch(u,{...o,signal:c.signal}).catch(e=>{throw new Error(e.name==='AbortError'?'no answer after '+ms/1000+'s':(e.message||'network error'))}).finally(()=>clearTimeout(t))};
+const stage=t=>{$('hint').innerHTML='<span class="spin"></span>'+t};
 async function fetchLinz(r,roadName){
   const key=getKey();
   if(!key)throw new Error('Add your LINZ API key in Settings (top right), or switch to OpenStreetMap.');
@@ -226,7 +229,7 @@ async function fetchLinz(r,roadName){
   for(const v of variants){
     const all=[];let start=0,ok=true;
     while(true){
-      const res=await fetch(v+'&count='+page+(start?'&startIndex='+start:''));
+      stage('Asking LINZ…');const res=await fetchT(v+'&count='+page+(start?'&startIndex='+start:''));
       if(!res.ok){let t='';try{t=(await res.text()).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160)}catch(e){}
         lastErr='LINZ returned '+res.status+(t?': '+t:'')+(res.status===401||res.status===403?' – check your API key.':'');ok=false;break}
       const f=(await res.json()).features||[];
@@ -247,10 +250,10 @@ async function fetchOsm(r,roadName){
   const hosts=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
   let last='';
   for(const h of hosts){
-    try{const res=await fetch(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
+    try{stage('Asking OpenStreetMap ('+new URL(h).host+')…');const res=await fetchT(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
       if(!res.ok){last='OpenStreetMap '+res.status;continue}
       return (await res.json()).elements.map(e=>{const t=e.tags||{};return{lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,unit:t['addr:unit']||'',num:t['addr:housenumber'],road:t['addr:street']||'',sub:t['addr:suburb']||'',town:t['addr:city']||'',addr:((t['addr:unit']?t['addr:unit']+'/':'')+t['addr:housenumber']+' '+(t['addr:street']||'')).trim()}});
-    }catch(e){last='OpenStreetMap unreachable'}
+    }catch(e){last='OpenStreetMap '+e.message}
   }
   throw new Error(last+' (all servers busy). Try again shortly.');
 }
@@ -264,7 +267,7 @@ async function run(roadName){
     let rows,used=src,note='';
     if(src==='linz'){
       try{rows=await fetchLinz(r,roadName)}
-      catch(e){note='LINZ: '+(e instanceof TypeError?'blocked/unreachable ('+e.message+')':e.message)+' – showing OpenStreetMap instead.';used='osm';
+      catch(e){note='LINZ: '+e.message+' – showing OpenStreetMap instead.';used='osm';
         try{rows=await fetchOsm(r,roadName)}catch(e2){throw new Error(note.replace(' – showing OpenStreetMap instead.','')+' | '+e2.message)}}
     }else rows=await fetchOsm(r,roadName);
     if(roadName){const n=roadName.toLowerCase();rows=rows.filter(x=>x.road.toLowerCase()===n)}
