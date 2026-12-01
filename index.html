@@ -99,6 +99,10 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 #lb select{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 15px Inter,sans-serif;padding:0 8px}
 #sites{font-size:13.5px}#sites h4{margin:10px 0 4px;font-size:13px;color:var(--mut);font-weight:600}#sites div{padding:6px 2px;border-bottom:1px solid var(--line)}#sites small{color:var(--mut)}
 .tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:6px}.t-acc{background:#e5484d22;color:#e5484d}.t-beh{background:#2f7cf622;color:#2f7cf6}.t-sen{background:#ffb02022;color:#c77700}
+.modes{display:grid;grid-template-columns:1fr 1fr;background:var(--chip);border-radius:12px;padding:3px;gap:3px}
+.modes button{height:38px;border:0;border-radius:9px;background:none;color:var(--mut);font:600 14px Inter,sans-serif;cursor:pointer}.modes button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.copt{display:none;font-size:13px;color:var(--mut);line-height:1.4}.copt.show{display:block}.copt select{height:30px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 13px Inter,sans-serif}
+.t-trp{background:#d9480f22;color:#d9480f}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -121,6 +125,8 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 </div>
 
 <div class="sheet glass">
+  <div class="modes" role="tablist"><button id="mNear" class="on">Nearby</button><button id="mClose">Road closure</button></div>
+  <div id="cOpt" class="copt">Draw a <b>Line</b> across the road where it's closed (or <b>A→B</b> along the closed section). Streets left with no way out are added. Search <select id="cRad"><option value="1000">1 km</option><option value="2000" selected>2 km</option><option value="4000">4 km</option></select> around it.</div>
   <div class="draw">
     <button id="dAB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7 16.5c4-1 3-7 10-9"/></svg>A→B</button>
     <button id="dLine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 5 4 7-9"/></svg>Line</button>
@@ -139,7 +145,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
   <div class="res" id="res">
     <div class="hero">
       <div><div class="big" id="count">0</div><div class="lbl" id="countLbl">addresses</div></div>
-      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill" id="pAcc" style="display:none;background:#e5484d22;color:#e5484d"><b id="sAcc">0</b> access affected</span><span class="pill" id="pRear" style="display:none;background:#2f7cf622;color:#2f7cf6"><b id="sRear">0</b> behind</span></div>
+      <div class="pills"><span class="pill"><b id="sBld">0</b> buildings</span><span class="pill"><b id="sUnit">0</b> units</span><span class="pill" id="pAcc" style="display:none;background:#e5484d22;color:#e5484d"><b id="sAcc">0</b> access affected</span><span class="pill" id="pTrp" style="display:none;background:#d9480f22;color:#d9480f"><b id="sTrp">0</b> no way out</span><span class="pill" id="pRear" style="display:none;background:#2f7cf622;color:#2f7cf6"><b id="sRear">0</b> behind</span></div>
     </div>
     <div class="acts">
       <button class="pri" id="csv">Export CSV</button>
@@ -155,7 +161,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v13</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v14</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -271,6 +277,11 @@ map.on('draw:editvertex draw:editmove draw:editresize',()=>{if(hasShapes())recou
 map.on(L.Draw.Event.CREATED,e=>{stopTools();
   addShape(e.layer)});
 
+let mode2=store.get('mode')||'near';
+function setMode(m){mode2=m;store.set('mode',m);$('mNear').classList.toggle('on',m==='near');$('mClose').classList.toggle('on',m==='close');$('cOpt').classList.toggle('show',m==='close');if(hasShapes()&&!curRoad)run()}
+$('mNear').onclick=()=>setMode('near');$('mClose').onclick=()=>setMode('close');
+$('cRad').value=store.get('cRad')||'2000';$('cRad').onchange=()=>{store.set('cRad',$('cRad').value);if(hasShapes()&&mode2==='close')run()};
+setTimeout(()=>{$('mNear').classList.toggle('on',mode2==='near');$('mClose').classList.toggle('on',mode2==='close');$('cOpt').classList.toggle('show',mode2==='close')});
 $('key').value=getKey();
 $('lineBuf').value=store.get('lineBuf')||'40';
 $('lineBuf').onchange=()=>{store.set('lineBuf',$('lineBuf').value);if(anyLine())run()};
@@ -410,6 +421,82 @@ async function fetchOsm(r,roadName){
 }
 
 let runId=0,curRoad=null;
+async function getAddr(fr,roadName,src){
+  let rows,used=src,note='';
+  if(src==='linz'){
+    const errs=[];
+    try{rows=await fetchLinz(fr,roadName)}catch(e){errs.push('LINZ key: '+e.message)}
+    if(!rows){try{rows=await fetchArcgis(fr,roadName)}catch(e){errs.push('LINZ public: '+e.message)}}
+    if(!rows){try{rows=await fetchOsm(fr,roadName);used='osm';note='LINZ unavailable – showing OpenStreetMap. ('+errs.join(' | ')+')'}catch(e){errs.push(e.message);throw new Error(errs.join(' | '))}}
+  }else rows=await fetchOsm(fr,roadName);
+  return{rows,used,note};
+}
+// ---- road closure analysis: which streets lose their way out
+const trapL=L.layerGroup().addTo(map);
+async function closureAnalysis(id,src){
+  const shapes=drawn.getLayers().filter(l=>!l._road);if(!shapes.length)return{rows:[],msg:''};
+  const R=+(store.get('cRad')||2000);
+  const b=drawn.getBounds(),c=b.getCenter(),lat0=c.lat,kx=111320*Math.cos(lat0*Math.PI/180),ky=111320;
+  const P=(la,ln)=>[(ln-c.lng)*kx,(la-lat0)*ky];
+  const dy=R/ky,dx=R/kx,S=b.getSouth()-dy,N=b.getNorth()+dy,W=b.getWest()-dx,E=b.getEast()+dx;
+  stage('Loading roads around the closure…');
+  const q='[out:json][timeout:60];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]['+'"access"!~"^(no|private)$"]('+[S,W,N,E].map(v=>v.toFixed(6)).join(',')+');out body;>;out skel qt;';
+  const hosts=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  let j=null;
+  for(const h of hosts){try{const res=await fetchT(h,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},30000);if(res.ok){j=await res.json();break}}catch(e){}}
+  if(id!==runId)return null;
+  if(!j)return{rows:[],msg:'Couldn\'t load the road network (OpenStreetMap busy) – showing nearby only. Try again shortly.'};
+  stage('Working out which streets have no way out…');
+  const nodes=new Map(),ways=[];
+  for(const e of j.elements){if(e.type==='node')nodes.set(e.id,P(e.lat,e.lon));else if(e.type==='way')ways.push(e)}
+  // closure geometry in metres
+  const cutBuf=8,lines=[],polys=[];
+  for(const l of shapes){
+    if(isLine(l))lines.push(l.getLatLngs().map(p=>P(p.lat,p.lng)));
+    else if(l instanceof L.Circle){const cc=l.getLatLng(),r=l.getRadius(),o=P(cc.lat,cc.lng);polys.push({circ:[o,r]})}
+    else{let ll=l.getLatLngs();while(Array.isArray(ll[0]))ll=ll[0];polys.push({ring:ll.map(p=>P(p.lat,p.lng))})}
+  }
+  const segD=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;let t=L2?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1])};
+  const inPoly=(p,r)=>{let k=false;for(let i=0,j2=r.length-1;i<r.length;j2=i++){const[xi,yi]=r[i],[xj,yj]=r[j2];if(((yi>p[1])!==(yj>p[1]))&&p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)k=!k}return k};
+  const cross=(a,b,c2,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c2)!==o(a,b,d)&&o(c2,d,a)!==o(c2,d,b)};
+  const closedNode=p=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(segD(p,L2[i],L2[i+1])<=cutBuf)return true;return false})||polys.some(g=>g.circ?Math.hypot(p[0]-g.circ[0][0],p[1]-g.circ[0][1])<=g.circ[1]:inPoly(p,g.ring));
+  const cutEdge=(a,b)=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(cross(a,b,L2[i],L2[i+1]))return true;return false});
+  // graph
+  const adj=new Map(),removed=new Set(),edges=[];
+  for(const[idn,p]of nodes)if(closedNode(p))removed.add(idn);
+  for(const w of ways){const nd=w.nodes||[];for(let i=0;i<nd.length-1;i++){const a=nd[i],b2=nd[i+1],pa=nodes.get(a),pb=nodes.get(b2);if(!pa||!pb)continue;
+    const closed=removed.has(a)||removed.has(b2)||cutEdge(pa,pb);edges.push({a,b:b2,pa,pb,closed,name:(w.tags||{}).name||''});
+    if(!closed){(adj.get(a)||adj.set(a,[]).get(a)).push(b2);(adj.get(b2)||adj.set(b2,[]).get(b2)).push(a)}}}
+  const comp=new Map();let ci=0;const escapes=[];
+  const bx=[(W-c.lng)*kx,(S-lat0)*ky,(E-c.lng)*kx,(N-lat0)*ky],m=60;
+  const nearEdge=p=>p[0]<bx[0]+m||p[1]<bx[1]+m||p[0]>bx[2]-m||p[1]>bx[3]-m;
+  for(const st of adj.keys()){if(comp.has(st))continue;let esc2=false;const stack=[st];comp.set(st,ci);
+    while(stack.length){const u=stack.pop();if(nearEdge(nodes.get(u)))esc2=true;for(const v of adj.get(u)||[])if(!comp.has(v)){comp.set(v,ci);stack.push(v)}}
+    escapes[ci]=esc2;ci++}
+  const trappedEdges=edges.filter(e=>!e.closed&&comp.has(e.a)&&!escapes[comp.get(e.a)]);
+  trapL.clearLayers();
+  const U=p=>[lat0+p[1]/ky,c.lng+p[0]/kx];
+  trappedEdges.forEach(e=>L.polyline([U(e.pa),U(e.pb)],{color:'#d9480f',weight:6,opacity:.55,interactive:false}).addTo(trapL));
+  if(!trappedEdges.length)return{rows:[],msg:'Every street still has a way out with this closure.',edges};
+  // addresses around the trapped streets
+  let xs=[],ys=[];trappedEdges.forEach(e=>{xs.push(e.pa[0],e.pb[0]);ys.push(e.pa[1],e.pb[1])});
+  const pad=120,ring2=[[Math.min(...ys)-pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.max(...xs)+pad],[Math.min(...ys)-pad,Math.max(...xs)+pad]].map(([y,x])=>U([x,y]));
+  stage('Counting properties on those streets…');
+  const got=await getAddr(ring2,null,src);if(id!==runId)return null;
+  // nearest street for each address (grid index)
+  const G=new Map(),cell=100,key=(i,j2)=>i+','+j2;
+  edges.forEach((e,k)=>{const i0=Math.floor(Math.min(e.pa[0],e.pb[0])/cell),i1=Math.floor(Math.max(e.pa[0],e.pb[0])/cell),j0=Math.floor(Math.min(e.pa[1],e.pb[1])/cell),j1=Math.floor(Math.max(e.pa[1],e.pb[1])/cell);
+    for(let i=i0;i<=i1;i++)for(let j2=j0;j2<=j1;j2++){const kk=key(i,j2);(G.get(kk)||G.set(kk,[]).get(kk)).push(k)}});
+  const out=[];
+  for(const x of got.rows){if(x.lat==null)continue;const p=P(x.lat,x.lng),ci2=Math.floor(p[0]/cell),cj=Math.floor(p[1]/cell);let best=1e9,be=null;
+    const rn=(x.road||'').toLowerCase();
+    for(let i=ci2-1;i<=ci2+1;i++)for(let j2=cj-1;j2<=cj+1;j2++)for(const k of G.get(key(i,j2))||[]){const e=edges[k];let d=segD(p,e.pa,e.pb);if(rn&&e.name&&e.name.toLowerCase()===rn)d-=25;if(d<best){best=d;be=e}}
+    if(!be||best>120)continue;
+    if(be.closed)out.push(Object.assign(x,{cat:'access'}));
+    else if(comp.has(be.a)&&!escapes[comp.get(be.a)])out.push(Object.assign(x,{cat:'trapped'}));
+  }
+  return{rows:out,msg:''};
+}
 async function run(roadName){
   if(typeof roadName!=='string')roadName=null;
   const id=++runId,sel=unionSel(),r=sel.ring,src=store.get('src')||'linz';
@@ -419,13 +506,7 @@ async function run(roadName){
     const a=Math.min(...la)-dy,b=Math.max(...la)+dy,c=Math.min(...lo)-dx,d=Math.max(...lo)+dx;fr=[[a,c],[b,c],[b,d],[a,d]]}
   $('err').textContent='';$('hint').innerHTML='<span class="spin"></span>Counting…';
   try{
-    let rows,used=src,note='';
-    if(src==='linz'){
-      const errs=[];
-      try{rows=await fetchLinz(fr,roadName)}catch(e){errs.push('LINZ key: '+e.message)}
-      if(!rows){try{rows=await fetchArcgis(fr,roadName)}catch(e){errs.push('LINZ public: '+e.message)}}
-      if(!rows){try{rows=await fetchOsm(fr,roadName);used='osm';note='LINZ unavailable – showing OpenStreetMap. ('+errs.join(' | ')+')'}catch(e){errs.push(e.message);throw new Error(errs.join(' | '))}}
-    }else rows=await fetchOsm(fr,roadName);
+    let{rows,used,note}=await getAddr(fr,roadName,src);
     if(roadName){const n=roadName.toLowerCase();rows=rows.filter(x=>x.road.toLowerCase()===n)}
     if(id!==runId)return;
     const seen=new Set();
@@ -443,9 +524,11 @@ async function run(roadName){
         const rd=x.road.toLowerCase();if(nums.has(rd+'|'+n))return true;const v=rng[rd+'|'+(n%2)];return !!v&&n>=v[0]&&n<=v[1]});
       extra.forEach(x=>{x.rear=true;x.cat='behind'});
     }
+    let cmsg='';trapL.clearLayers();
+    if(mode2==='close'&&!roadName){const ca=await closureAnalysis(id,src);if(!ca)return;cmsg=ca.msg;extra=extra.concat(ca.rows)}
     rows=inn.concat(extra).filter(x=>{const k=x.addr+'|'+x.lat.toFixed(6);if(seen.has(k))return false;seen.add(k);return true});
     rows.sort((a,b)=>a.road.localeCompare(b.road)||(parseInt(a.num)||0)-(parseInt(b.num)||0)||String(a.unit).localeCompare(String(b.unit),undefined,{numeric:true}));
-    results=rows;curRoad=roadName;render(used);$('err').textContent=note;
+    results=rows;curRoad=roadName;render(used);$('err').textContent=[note,cmsg].filter(Boolean).join(' ');
     loadSites(fr,sel,id);
   }catch(e){if(id!==runId)return;$('hint').textContent='';
     $('err').textContent=(e instanceof TypeError?'Couldn\'t reach the data server. ':'')+e.message}
@@ -461,18 +544,19 @@ function render(src){
   $('sBld').textContent=new Set(results.map(x=>x.road+'|'+x.num)).size.toLocaleString();
   $('sUnit').textContent=results.filter(x=>x.unit).length.toLocaleString();
   const na=results.filter(x=>x.cat==='access').length;$('sAcc').textContent=na.toLocaleString();$('pAcc').style.display=na?'':'none';
+  const nt=results.filter(x=>x.cat==='trapped').length;$('sTrp').textContent=nt.toLocaleString();$('pTrp').style.display=nt?'':'none';
   const nr=results.filter(x=>x.rear).length;$('sRear').textContent=nr.toLocaleString();$('pRear').style.display=nr?'':'none';
   $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?(isLine(shape)||shape instanceof L.Polygon&&!(shape instanceof L.Rectangle)?'Drag dots to move · tap a dot to delete it · drag a small dot to add one':'Drag the dots to resize'):(hasShapes()?'Pick a tool to add another shape':'');syncBar();
-  $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.cat==='access'?'<span class="tag t-acc">access</span>':x.rear?'<span class="tag t-beh">behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
+  $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.cat==='access'?'<span class="tag t-acc">access</span>':x.cat==='trapped'?'<span class="tag t-trp">no way out</span>':x.rear?'<span class="tag t-beh">behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
   pts.clearLayers();
-  if(n<=5000)results.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:5,color:'#fff',weight:1.5,fillColor:x.rear?'#2f7cf6':ACC,fillOpacity:1}).bindTooltip(x.addr+(x.rear?' (behind)':'')).addTo(pts));
+  if(n<=5000)results.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:5,color:'#fff',weight:1.5,fillColor:x.cat==='trapped'?'#d9480f':x.rear?'#2f7cf6':ACC,fillOpacity:1}).bindTooltip(x.addr+(x.rear?' (behind)':'')).addTo(pts));
   ['csv','copy'].forEach(b=>$(b).disabled=!n);
   if(curRoad)map.fitBounds(drawn.getBounds(),{paddingTopLeft:[20,80],paddingBottomRight:innerWidth>=900?[420,20]:[20,innerHeight*.45]});
 }
 $('list').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const x=results[i];map.setView([x.lat,x.lng],19);
   pts.eachLayer(l=>{const p=l.getLatLng();if(p.lat===x.lat&&p.lng===x.lng)l.openTooltip()})};
-$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
-const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,category'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,{access:'access affected',inside:'in area',behind:'behind area'}[x.cat]||''].map(q).join(','))).join('\n')};
+$('clear').onclick=()=>{abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
+const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,category'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,{access:'access affected',inside:'in area',behind:'behind area',trapped:'no way out'}[x.cat]||''].map(q).join(','))).join('\n')};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvText()],{type:'text/csv'}));a.download='addresses-in-area.csv';a.click()};
 $('toCone').onclick=async()=>{
   const lab={access:'Access affected',inside:'In area',behind:'Behind area'};
