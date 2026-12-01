@@ -132,7 +132,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v7</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v8</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div id="keyBox"><label for="key">LINZ Data Service API key</label><input id="key" placeholder="Paste your free key" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -219,12 +219,12 @@ const fetchT=(u,o={},ms=15000)=>{const c=new AbortController();const t=setTimeou
 const stage=t=>{$('hint').innerHTML='<span class="spin"></span>'+t};
 async function fetchLinz(r,roadName){
   const key=getKey();
-  if(!key)throw new Error('Add your LINZ API key in Settings (top right), or switch to OpenStreetMap.');
+  if(!key)throw new Error('no API key set');
   const lats=r.map(p=>p[0]),lngs=r.map(p=>p[1]);
   const box='bbox(shape,'+[Math.min(...lats),Math.min(...lngs),Math.max(...lats),Math.max(...lngs)].map(v=>v.toFixed(6)).join(',')+')';
   const cql=box+(roadName?" AND full_road_name='"+roadName.replace(/'/g,"''")+"'":'');
-  const baseU='https://data.linz.govt.nz/services;key='+encodeURIComponent(key)+'/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=layer-105689&outputFormat=json&cql_filter='+encodeURIComponent(cql);
-  const variants=[baseU+'&srsName=EPSG:4326',baseU];
+  const mk=id=>'https://data.linz.govt.nz/services;key='+encodeURIComponent(key)+'/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames='+id+'&outputFormat=json&srsName=EPSG:4326&cql_filter='+encodeURIComponent(cql);
+  const variants=[mk('layer-123113'),mk('layer-105689')];
   const page=10000;let lastErr='';
   for(const v of variants){
     const all=[];let start=0,ok=true;
@@ -243,6 +243,27 @@ async function fetchLinz(r,roadName){
     if(ok)return all;
   }
   throw new Error(lastErr);
+}
+async function fetchArcgis(r,roadName){
+  const svc='https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Addresses/FeatureServer/0/query';
+  const ring=[...r,r[0]].map(([a,b])=>[+b.toFixed(6),+a.toFixed(6)]);
+  const geom=JSON.stringify({rings:[ring],spatialReference:{wkid:4326}});
+  const all=[];let off=0;const n=2000;
+  while(true){
+    stage('Asking LINZ public service… '+(all.length?all.length.toLocaleString():''));
+    const body=new URLSearchParams({f:'geojson',where:roadName?"full_road_name='"+roadName.replace(/'/g,"''")+"'":'1=1',geometry:geom,geometryType:'esriGeometryPolygon',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:'*',outSR:'4326',returnGeometry:'true',resultOffset:String(off),resultRecordCount:String(n)});
+    const res=await fetchT(svc,{method:'POST',body});
+    if(!res.ok)throw new Error('public service '+res.status);
+    const j=await res.json();
+    if(j.error)throw new Error('public service: '+(j.error.message||j.error.code));
+    const f=j.features||[];
+    for(const x of f){if(!x.geometry)continue;const P={};for(const[k,v]of Object.entries(x.properties||{}))P[k.toLowerCase()]=v;
+      const[lng,lat]=x.geometry.coordinates;
+      all.push({lat,lng,addr:P.full_address||[P.address_number,P.full_road_name].filter(Boolean).join(' '),unit:P.unit_value||'',num:(P.address_number??'')+(P.address_number_suffix||''),road:P.full_road_name||'',sub:P.suburb_locality||'',town:P.town_city||''})}
+    if(f.length<n&&!j.exceededTransferLimit&&!(j.properties&&j.properties.exceededTransferLimit))break;
+    if(!f.length)break;off+=f.length;
+  }
+  return all;
 }
 async function fetchOsm(r,roadName){
   const poly=r.map(([a,b])=>a.toFixed(6)+' '+b.toFixed(6)).join(' ');
@@ -266,9 +287,10 @@ async function run(roadName){
   try{
     let rows,used=src,note='';
     if(src==='linz'){
-      try{rows=await fetchLinz(r,roadName)}
-      catch(e){note='LINZ: '+e.message+' – showing OpenStreetMap instead.';used='osm';
-        try{rows=await fetchOsm(r,roadName)}catch(e2){throw new Error(note.replace(' – showing OpenStreetMap instead.','')+' | '+e2.message)}}
+      const errs=[];
+      try{rows=await fetchLinz(r,roadName)}catch(e){errs.push('LINZ key: '+e.message)}
+      if(!rows){try{rows=await fetchArcgis(r,roadName)}catch(e){errs.push('LINZ public: '+e.message)}}
+      if(!rows){try{rows=await fetchOsm(r,roadName);used='osm';note='LINZ unavailable – showing OpenStreetMap. ('+errs.join(' | ')+')'}catch(e){errs.push(e.message);throw new Error(errs.join(' | '))}}
     }else rows=await fetchOsm(r,roadName);
     if(roadName){const n=roadName.toLowerCase();rows=rows.filter(x=>x.road.toLowerCase()===n)}
     if(id!==runId)return;
