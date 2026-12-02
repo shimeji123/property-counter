@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v23</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v24</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -389,6 +389,7 @@ function ring(layer){
 }
 const isLine=l=>l instanceof L.Polyline&&!(l instanceof L.Polygon);
 function selection(l){
+  if(l._pin){const r=ring(l);return{ring:r,has:()=>false}}
   if(!isLine(l)){const r=ring(l);return{ring:r,has:(a,b)=>inside(a,b,r)}}
   const buf=+(store.get('lineBuf')||40),pts=l.getLatLngs().map(p=>[p.lat,p.lng]);
   const lat0=pts[0][0],kx=111320*Math.cos(lat0*Math.PI/180),ky=111320;
@@ -522,6 +523,8 @@ async function closureAnalysis(id,src){
   const inPoly=(p,r)=>{let k=false;for(let i=0,j2=r.length-1;i<r.length;j2=i++){const[xi,yi]=r[i],[xj,yj]=r[j2];if(((yi>p[1])!==(yj>p[1]))&&p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)k=!k}return k};
   const cross=(a,b,c2,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c2)!==o(a,b,d)&&o(c2,d,a)!==o(c2,d,b)};
   const closedNode=p=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(segD(p,L2[i],L2[i+1])<=cutBuf)return true;return false})||polys.some(g=>g.circ?Math.hypot(p[0]-g.circ[0][0],p[1]-g.circ[0][1])<=g.circ[1]:inPoly(p,g.ring));
+  const areaCut=(a,b)=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(segSeg(a,b,L2[i],L2[i+1])<=cutBuf)return true;return false})
+    ||polys.some(g=>!g.pin&&(g.circ?segD(g.circ[0],a,b)<=g.circ[1]:(inPoly(a,g.ring)||inPoly(b,g.ring)||g.ring.some((q,i)=>cross(a,b,q,g.ring[(i+1)%g.ring.length])))));
   const segSeg=(a,b,c2,d)=>cross(a,b,c2,d)?0:Math.min(segD(a,c2,d),segD(b,c2,d),segD(c2,a,b),segD(d,a,b));
   // a road segment is closed if it passes through a pin circle, crosses or runs along a closure line, or enters a closure area
   const cutEdge=(a,b)=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(segSeg(a,b,L2[i],L2[i+1])<=cutBuf)return true;return false})
@@ -536,7 +539,7 @@ async function closureAnalysis(id,src){
   for(const w of ways){const nd=w.nodes||[],nm=(w.tags||{}).name||'';for(let i=0;i<nd.length-1;i++){const A=nd[i],B=nd[i+1],PA=nodes.get(A),PB=nodes.get(B);if(!PA||!PB)continue;
     const len=Math.hypot(PB[0]-PA[0],PB[1]-PA[1]),k=Math.max(1,Math.ceil(len/10));let prev=A,pp=PA;
     for(let t=1;t<=k;t++){const cur=t===k?B:'s'+(sid++),pc=t===k?PB:[PA[0]+(PB[0]-PA[0])*t/k,PA[1]+(PB[1]-PA[1])*t/k];if(t<k)nodes.set(cur,pc);
-      const closed=removed.has(prev)||removed.has(cur)||closedNode(pc)&&t<k||cutEdge(pp,pc);edges.push({a:prev,b:cur,pa:pp,pb:pc,closed,name:nm});
+      const closed=removed.has(prev)||removed.has(cur)||closedNode(pc)&&t<k||cutEdge(pp,pc);edges.push({a:prev,b:cur,pa:pp,pb:pc,closed,name:nm,pinOnly:closed&&!areaCut(pp,pc)});
       if(!closed){(adj.get(prev)||adj.set(prev,[]).get(prev)).push(cur);(adj.get(cur)||adj.set(cur,[]).get(cur)).push(prev)}
       prev=cur;pp=pc}}}
   const comp=new Map();let ci=0;const escapes=[];
@@ -562,10 +565,14 @@ async function closureAnalysis(id,src){
   edges.forEach((e,k)=>{const i0=Math.floor(Math.min(e.pa[0],e.pb[0])/cell),i1=Math.floor(Math.max(e.pa[0],e.pb[0])/cell),j0=Math.floor(Math.min(e.pa[1],e.pb[1])/cell),j1=Math.floor(Math.max(e.pa[1],e.pb[1])/cell);
     for(let i=i0;i<=i1;i++)for(let j2=j0;j2<=j1;j2++){const kk=key(i,j2);(G.get(kk)||G.set(kk,[]).get(kk)).push(k)}});
   const out=[];
-  for(const x of got.rows){if(x.lat==null)continue;const p=P(x.lat,x.lng),ci2=Math.floor(p[0]/cell),cj=Math.floor(p[1]/cell);let best=1e9,be=null;
-    const rn=(x.road||'').toLowerCase();
-    for(let i=ci2-1;i<=ci2+1;i++)for(let j2=cj-1;j2<=cj+1;j2++)for(const k of G.get(key(i,j2))||[]){const e=edges[k];let d=segD(p,e.pa,e.pb);if(rn&&e.name&&e.name.toLowerCase()===rn)d-=25;if(d<best){best=d;be=e}}
-    if(!be||best>RNG)continue;
+  const rc=Math.ceil(RNG/cell);
+  for(const x of got.rows){if(x.lat==null)continue;const p=P(x.lat,x.lng),ci2=Math.floor(p[0]/cell),cj=Math.floor(p[1]/cell);
+    const rn=(x.road||'').toLowerCase();let best=1e9,be=null,bestN=1e9,beN=null;
+    for(let i=ci2-rc;i<=ci2+rc;i++)for(let j2=cj-rc;j2<=cj+rc;j2++)for(const k of G.get(key(i,j2))||[]){const e=edges[k];if(e.pinOnly)continue;
+      const d=segD(p,e.pa,e.pb);if(d>RNG)continue;if(d<best){best=d;be=e}
+      if(rn&&e.name&&e.name.toLowerCase()===rn&&d<bestN){bestN=d;beN=e}}
+    if(beN)be=beN;   // a house belongs to its own street when that street is in range
+    if(!be)continue;
     if(be.closed)out.push(Object.assign(x,{cat:'access'}));
     else if(comp.has(be.a)&&!escapes[comp.get(be.a)])out.push(Object.assign(x,{cat:'trapped'}));
   }
