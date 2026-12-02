@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v26</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v27</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -386,8 +386,8 @@ map.on(L.Draw.Event.CREATED,e=>{stopTools();
   addShape(e.layer)});
 
 
-$('grab').onclick=()=>{$('sheet').classList.toggle('min');syncGrab()};
-function syncGrab(){const m=$('sheet').classList.contains('min');$('grabTxt').textContent=m?(active?($('hint').textContent||'Drawing')+' · tap for tools':results.length?results.length.toLocaleString()+' addresses · tap to open':'Tap to open tools'):''}
+$('grab').onclick=()=>{if(active==='dLot'){stopTools();$('sheet').classList.remove('min');syncGrab();return}$('sheet').classList.toggle('min');syncGrab()};
+function syncGrab(){const m=$('sheet').classList.contains('min');$('grabTxt').textContent=m?(active==='dLot'?(lotPicked.length?lotPicked.length+(lotPicked.length===1?' lot':' lots')+' selected · '+(results.length?results.length+' addresses · ':'')+'tap here when done':'Tap properties to select them · tap here when done'):active?($('hint').textContent||'Drawing')+' · tap for tools':results.length?results.length.toLocaleString()+' addresses · tap to open':'Tap to open tools'):''}
 let mode2=store.get('mode')||'near';
 function setMode(m){mode2=m;store.set('mode',m);$('mNear').classList.toggle('on',m==='near');$('mClose').classList.toggle('on',m==='close');$('cOpt').classList.toggle('show',m==='close');if(hasShapes()&&!curRoad)run()}
 $('mNear').onclick=()=>setMode('near');$('mClose').onclick=()=>setMode('close');
@@ -669,7 +669,7 @@ function render(src){
   if(mode2==='close'&&!curRoad){const on=results.filter(x=>x.cat==='access').length,tr=results.filter(x=>x.cat==='trapped').length,aff=on+tr;
     $('csum').innerHTML='<b class="n">'+aff.toLocaleString()+'</b>'+(aff===1?'property':'properties')+' affected by the closure<br>'+on.toLocaleString()+' on the closed section · '+tr.toLocaleString()+' with no other way out'+(lastCloseMsg?'<br><small>'+esc(lastCloseMsg)+'</small>':'');
     $('csum').classList.add('show')}else $('csum').classList.remove('show');$('sRear').textContent=nr.toLocaleString();$('pRear').style.display=nr?'':'none';
-  $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?(isLine(shape)||shape instanceof L.Polygon&&!(shape instanceof L.Rectangle)?'Drag dots to move · tap a dot to delete it · drag a small dot to add one':'Drag the dots to resize'):(hasShapes()?'Pick a tool to add another shape':'');syncBar();
+  $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?(isLine(shape)||shape instanceof L.Polygon&&!(shape instanceof L.Rectangle)?'Drag dots to move · tap a dot to delete it · drag a small dot to add one':'Drag the dots to resize'):(hasShapes()?'Pick a tool to add another shape':'');syncBar();if(active==='dLot')lotRestyle();
   $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.cat==='access'?'<span class="tag t-acc">access</span>':x.cat==='trapped'?'<span class="tag t-trp">no way out</span>':x.rear?'<span class="tag t-beh">behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
   pts.clearLayers();
   if(n<=5000){
