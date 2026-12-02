@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v21</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v22</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -425,9 +425,9 @@ async function fetchArcgis(r,roadName){
     const j=await res.json();
     if(j.error)throw new Error('public service: '+(j.error.message||j.error.code));
     const f=j.features||[];
-    for(const x of f){if(!x.geometry)continue;const P={};for(const[k,v]of Object.entries(x.properties||{}))P[k.toLowerCase()]=v;
+    for(const x of f){if(!x.geometry)continue;const P={};for(const[k,v]of Object.entries(x.properties||{}))P[k.toLowerCase()]=v;if(/retired/i.test(P.address_lifecycle||''))continue;
       const[lng,lat]=x.geometry.coordinates;
-      all.push({lat,lng,addr:P.full_address||[P.address_number,P.full_road_name].filter(Boolean).join(' '),unit:P.unit_value||'',num:(P.address_number??'')+(P.address_number_suffix||''),road:P.full_road_name||'',sub:P.suburb_locality||'',town:P.town_city||''})}
+      all.push({lat,lng,addr:P.full_address||[P.address_number,P.full_road_name].filter(Boolean).join(' '),unit:P.unit||P.unit_value||'',num:(P.address_number??'')+(P.address_number_suffix||''),road:P.full_road_name||'',sub:P.suburb_locality||'',town:P.town_city||''})}
     if(f.length<n&&!j.exceededTransferLimit&&!(j.properties&&j.properties.exceededTransferLimit))break;
     if(!f.length)break;off+=f.length;
   }
@@ -614,7 +614,15 @@ function render(src){
   $('hint').textContent=shape&&shape.editing&&shape.editing.enabled()?(isLine(shape)||shape instanceof L.Polygon&&!(shape instanceof L.Rectangle)?'Drag dots to move · tap a dot to delete it · drag a small dot to add one':'Drag the dots to resize'):(hasShapes()?'Pick a tool to add another shape':'');syncBar();
   $('list').innerHTML=results.slice(0,1500).map((x,i)=>'<div data-i="'+i+'">'+esc(x.addr)+(x.cat==='access'?'<span class="tag t-acc">access</span>':x.cat==='trapped'?'<span class="tag t-trp">no way out</span>':x.rear?'<span class="tag t-beh">behind</span>':'')+'</div>').join('')+(n>1500?'<div>…and '+(n-1500).toLocaleString()+' more in the CSV</div>':'');
   pts.clearLayers();
-  if(n<=5000)results.forEach(x=>L.circleMarker([x.lat,x.lng],{radius:5,color:'#fff',weight:1.5,fillColor:x.cat==='trapped'?'#d9480f':x.rear?'#2f7cf6':ACC,fillOpacity:1}).bindTooltip(x.addr+(x.rear?' (behind)':'')).addTo(pts));
+  if(n<=5000){
+    // spread out addresses that share the exact same point so every one is visible
+    const grp=new Map();results.forEach(x=>{const k=x.lat.toFixed(6)+','+x.lng.toFixed(6);(grp.get(k)||grp.set(k,[]).get(k)).push(x)});
+    for(const g of grp.values()){const n2=g.length;g.forEach((x,i)=>{let ll=[x.lat,x.lng];
+      if(n2>1){const a=2*Math.PI*i/n2,r=3.5/111320;ll=[x.lat+r*Math.sin(a),x.lng+r*Math.cos(a)/Math.cos(x.lat*Math.PI/180)]}
+      x._ll=ll;
+      L.circleMarker(ll,{radius:5,color:'#fff',weight:1.5,fillColor:x.cat==='trapped'?'#d9480f':x.rear?'#2f7cf6':ACC,fillOpacity:1})
+       .bindTooltip(n2>1?g.map(y=>esc(y.addr)).join('<br>'):esc(x.addr)+(x.rear?' (behind)':'')).addTo(pts)})}
+  }
   ['csv','copy'].forEach(b=>$(b).disabled=!n);
   if(curRoad)map.fitBounds(drawn.getBounds(),{paddingTopLeft:[20,80],paddingBottomRight:innerWidth>=900?[420,20]:[20,innerHeight*.45]});
 }
