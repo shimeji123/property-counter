@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v24</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v25</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -292,7 +292,7 @@ let active=null;
 function stopTools(){$('dPin')&&$('dPin').classList.remove('on');freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
 ['dAB','dFree',...Object.keys(tools)].forEach(id=>$(id).onclick=()=>{
   const was=active===id;stopTools();if(was){$('hint').textContent='Pick a tool, then draw on the map';return}
-  active=id;$(id).classList.add('on');if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine')$('pc').classList.add('show');$('hint').textContent=hints[id]});
+  active=id;$(id).classList.add('on');if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine')$('pc').classList.add('show');$('hint').textContent=hints[id];syncGrab()});
 
 let shape=null,results=[];  // shape = currently selected layer
 const hasShapes=()=>drawn.getLayers().length>0;
@@ -362,7 +362,7 @@ $('mNear').onclick=()=>setMode('near');$('mClose').onclick=()=>setMode('close');
 $('cRng').value=store.get('cRng')||'80';$('cRngO').textContent=$('cRng').value+' m';
 $('cRng').oninput=()=>{$('cRngO').textContent=$('cRng').value+' m'};
 $('cRng').onchange=()=>{store.set('cRng',$('cRng').value);if(hasShapes()&&mode2==='close')run()};
-$('dPin').onclick=()=>{const was=active==='dPin';stopTools();if(was)return;active='dPin';if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();$('dPin').classList.add('on');$('hint').textContent='Tap the road where it is closed'};
+$('dPin').onclick=()=>{const was=active==='dPin';stopTools();if(was)return;active='dPin';$('dPin').classList.add('on');$('hint').textContent='Tap the road where it is closed';if(innerWidth<900)$('sheet').classList.add('min'),syncGrab()};
 map.on('click',e=>{if(active!=='dPin')return;noDeselect=Date.now();stopTools();
   const c=L.circle(e.latlng,{radius:12,color:'#d9480f',weight:3,fillColor:'#d9480f',fillOpacity:.35});c._pin=true;addShape(c);
   const mk=L.marker(e.latlng,{icon:L.divIcon({className:'',html:'<div class="cpin">✕</div>',iconSize:[26,26],iconAnchor:[13,13]}),draggable:true}).addTo(pinL);
@@ -566,12 +566,16 @@ async function closureAnalysis(id,src){
     for(let i=i0;i<=i1;i++)for(let j2=j0;j2<=j1;j2++){const kk=key(i,j2);(G.get(kk)||G.set(kk,[]).get(kk)).push(k)}});
   const out=[];
   const rc=Math.ceil(RNG/cell);
+  const byName=new Map();edges.forEach(e=>{if(e.name&&!e.pinOnly){const k=e.name.toLowerCase();(byName.get(k)||byName.set(k,[]).get(k)).push(e)}});
   for(const x of got.rows){if(x.lat==null)continue;const p=P(x.lat,x.lng),ci2=Math.floor(p[0]/cell),cj=Math.floor(p[1]/cell);
     const rn=(x.road||'').toLowerCase();let best=1e9,be=null,bestN=1e9,beN=null;
     for(let i=ci2-rc;i<=ci2+rc;i++)for(let j2=cj-rc;j2<=cj+rc;j2++)for(const k of G.get(key(i,j2))||[]){const e=edges[k];if(e.pinOnly)continue;
       const d=segD(p,e.pa,e.pb);if(d>RNG)continue;if(d<best){best=d;be=e}
       if(rn&&e.name&&e.name.toLowerCase()===rn&&d<bestN){bestN=d;beN=e}}
     if(beN)be=beN;   // a house belongs to its own street when that street is in range
+    else if(rn&&byName.has(rn)){ // its street is further away (long driveway/rear lot): still use its own street
+      let bd=1e9,bx2=null;for(const e of byName.get(rn)){const d=segD(p,e.pa,e.pb);if(d<bd){bd=d;bx2=e}}
+      if(bd<=Math.max(300,RNG*3))be=bx2;}
     if(!be)continue;
     if(be.closed)out.push(Object.assign(x,{cat:'access'}));
     else if(comp.has(be.a)&&!escapes[comp.get(be.a)])out.push(Object.assign(x,{cat:'trapped'}));
