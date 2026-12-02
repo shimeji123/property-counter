@@ -126,8 +126,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 .modes button svg{width:18px;height:18px;flex:none}
 .modes button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.18)}
 #mClose.on{color:var(--trp)}
-.draw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-@media(max-width:520px){.draw{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.draw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .draw button{height:auto;min-height:62px;padding:8px 2px;border:1px solid var(--line);border-radius:14px;background:var(--chip);color:var(--ink);font:600 12.5px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;transition:transform .12s,background .15s,border-color .15s}
 .draw button svg{width:24px;height:24px;flex:none;color:var(--acc)}
 .draw button span{white-space:nowrap}
@@ -204,6 +203,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
       <button id="dAB" title="Follow the road from A to B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="6" r="2.4"/><path d="M7.2 16.6C11 15 10 9 16.8 7.4"/></svg><span>A→B</span></button>
       <button id="dLine" title="Tap points along the road"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-7 5 4 7-9"/><circle cx="3" cy="18" r="1.2" fill="currentColor"/><circle cx="21" cy="6" r="1.2" fill="currentColor"/></svg><span>Line</span></button>
       <button id="dFree" title="Draw with your finger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 5 2 8-3s4-8 6-6 1 7 4 6"/></svg><span>Free</span></button>
+      <button id="dLot" title="Tap property boundaries to select them"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h8v7H3zM11 5h10v7H11zM3 12h8v7H3zM11 12h10v7H11z"/><path d="M13 14h6v4h-6z" fill="currentColor" stroke="none" opacity=".6"/></svg><span>Lots</span></button>
       <button id="dPoly" title="Tap each corner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 9 7-5 9 5-3 10H7z"/></svg><span>Shape</span></button>
       <button id="dRect" title="Drag a box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg><span>Box</span></button>
       <button id="dCirc" title="Drag out a radius"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg><span>Radius</span></button>
@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v25</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v26</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -287,12 +287,12 @@ const tools={
   dRect:new L.Draw.Rectangle(map,{shapeOptions:shapeStyle,showArea:false}),
   dCirc:new L.Draw.Circle(map,{shapeOptions:shapeStyle,showRadius:true,metric:true})
 };
-const hints={dFree:'Draw with your finger. End where you started to make an area',dAB:'Tap the START point on the road, then the END point',dLine:'Tap points along the road, then tap Finish',dPoly:'Tap each corner, then tap Finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
+const hints={dLot:'Tap properties to select them · tap again to unselect',dFree:'Draw with your finger. End where you started to make an area',dAB:'Tap the START point on the road, then the END point',dLine:'Tap points along the road, then tap Finish',dPoly:'Tap each corner, then tap Finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
 let active=null;
-function stopTools(){$('dPin')&&$('dPin').classList.remove('on');freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
-['dAB','dFree',...Object.keys(tools)].forEach(id=>$(id).onclick=()=>{
+function stopTools(){lotsOff();$('dPin')&&$('dPin').classList.remove('on');freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
+['dAB','dFree','dLot',...Object.keys(tools)].forEach(id=>$(id).onclick=()=>{
   const was=active===id;stopTools();if(was){$('hint').textContent='Pick a tool, then draw on the map';return}
-  active=id;$(id).classList.add('on');if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine')$('pc').classList.add('show');$('hint').textContent=hints[id];syncGrab()});
+  active=id;$(id).classList.add('on');if(innerWidth<900)$('sheet').classList.add('min'),syncGrab();if(tools[id])tools[id].enable();else if(id==='dFree')freeOn();else if(id==='dLot')lotsOn();else{abLayer.clearLayers();ab={a:null,b:null}}if(id==='dPoly'||id==='dLine'||id==='dLot')$('pc').classList.add('show');$('pDone').lastChild.textContent=id==='dLot'?'Done':'Finish';$('pUndo').lastChild.textContent=id==='dLot'?'Undo last lot':'Undo point';$('hint').textContent=hints[id];syncGrab()});
 
 let shape=null,results=[];  // shape = currently selected layer
 const hasShapes=()=>drawn.getLayers().length>0;
@@ -300,7 +300,7 @@ const anyLine=()=>drawn.getLayers().some(l=>isLine(l));
 function selectShape(l){
   drawn.eachLayer(x=>{if(x.editing&&x.editing.enabled())x.editing.disable();x._sel=false;x.setStyle&&x.setStyle({dashArray:null})});
   shape=l||null;
-  if(shape){shape._sel=true;if(shape.editing&&!shape._ab&&!shape._road&&!shape._pin)shape.editing.enable();if(shape._ab||shape._road)shape.setStyle({dashArray:'2 8'})}
+  if(shape){shape._sel=true;if(shape.editing&&!shape._ab&&!shape._road&&!shape._pin&&!shape._lot)shape.editing.enable();if(shape._ab||shape._road)shape.setStyle({dashArray:'2 8'})}
   syncBar();
 }
 function syncBar(){const n=drawn.getLayers().filter(l=>!l._road).length;
@@ -311,7 +311,7 @@ function addShape(l){$('sheet').classList.remove('min');
   drawn.eachLayer(x=>{if(x._road)drawn.removeLayer(x)});roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');
   l.setStyle(isLine(l)?lineStyle:shapeStyle);drawn.addLayer(l);selectShape(l);run();
 }
-drawn.on('click',e=>{if(active)return;L.DomEvent.stopPropagation(e);selectShape(e.layer)});
+drawn.on('click',e=>{if(active==='dLot'&&e.layer._lot){L.DomEvent.stopPropagation(e);toggleLot(e.layer._lotId,null);return}if(active)return;L.DomEvent.stopPropagation(e);selectShape(e.layer)});
 
 const abLayer=L.layerGroup().addTo(map);let ab={a:null,b:null};
 const abIcon=t=>L.divIcon({className:'',html:'<div class="abm"><b>'+t+'</b></div>',iconSize:[30,30],iconAnchor:[15,32]});
@@ -329,9 +329,9 @@ async function abRoute(){
   if(!ll){ll=[[A.lat,A.lng],[B.lat,B.lng]];$('err').textContent='Couldn\'t follow the road – using a straight line between A and B.'}
   drawn.eachLayer(x=>{if(x._ab)drawn.removeLayer(x)});const pl=L.polyline(ll,lineStyle);pl._ab=true;addShape(pl);
 }
-$('sDel').onclick=()=>{if(!shape)return;if(shape._ab){abLayer.clearLayers();ab={a:null,b:null}}if(shape._mk)pinL.removeLayer(shape._mk);drawn.removeLayer(shape);shape=null;syncBar();if(hasShapes())run();else $('clear').onclick()};
-$('pUndo').onclick=()=>tools[active]&&tools[active].deleteLastVertex();
-$('pDone').onclick=()=>{const t=tools[active];if(!t)return;const need=active==='dLine'?2:3;if(t._markers&&t._markers.length>=need)t.completeShape();else $('hint').textContent='Add at least '+need+' points first'};
+$('sDel').onclick=()=>{if(!shape)return;if(shape._ab){abLayer.clearLayers();ab={a:null,b:null}}if(shape._mk)pinL.removeLayer(shape._mk);if(shape._lot)lotPicked=lotPicked.filter(l=>l!==shape);drawn.removeLayer(shape);shape=null;syncBar();if(hasShapes())run();else $('clear').onclick()};
+$('pUndo').onclick=()=>{if(active==='dLot'){const l=lotPicked.pop();if(l){drawn.removeLayer(l);lotRestyle();recountLots()}return}tools[active]&&tools[active].deleteLastVertex()};
+$('pDone').onclick=()=>{if(active==='dLot'){stopTools();$('sheet').classList.remove('min');syncGrab();return}const t=tools[active];if(!t)return;const need=active==='dLine'?2:3;if(t._markers&&t._markers.length>=need)t.completeShape();else $('hint').textContent='Add at least '+need+' points first'};
 // ---- free draw
 let fr=null;
 function freeOn(){map.dragging.disable();map.getContainer().classList.add('freeing');fr={pts:[],tmp:null,down:false}}
@@ -347,6 +347,38 @@ mc.addEventListener('pointerup',e=>{if(!fr||!fr.down)return;fr.down=false;
   noDeselect=Date.now();stopTools();
   addShape(closed?L.polygon(ll,shapeStyle):L.polyline(ll,lineStyle));
 });
+// ---- property boundaries (LINZ NZ Primary Parcels, public)
+const LOTS='https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LINZ_NZ_Primary_Parcels/FeatureServer/0/query';
+const lotL=L.layerGroup().addTo(map);let lotOn=false,lotCache=new Map(),lotPicked=[],lotTimer=null,lotReq=0;
+const lotStyle={color:'#ffd166',weight:1.2,opacity:.9,fillOpacity:.02,fillColor:'#ffd166'};
+const lotLabel=p=>(p.appellation||'Unnamed parcel')+(p.calc_area?' · '+(p.calc_area>=10000?(p.calc_area/10000).toFixed(2)+' ha':p.calc_area+' m²'):'');
+function lotsOn(){lotOn=true;loadLots()}
+function lotsOff(){if(!lotOn)return;lotOn=false;lotL.clearLayers()}
+map.on('moveend',()=>{if(lotOn){clearTimeout(lotTimer);lotTimer=setTimeout(loadLots,250)}});
+async function loadLots(){
+  if(map.getZoom()<16){lotL.clearLayers();$('hint').textContent='Zoom in closer to see property boundaries';syncGrab();return}
+  const b=map.getBounds(),id=++lotReq;$('hint').innerHTML='<span class="spin"></span>Loading property boundaries…';syncGrab();
+  const body=new URLSearchParams({f:'geojson',where:"parcel_intent NOT IN ('Road','Hydro','Railway')",geometry:[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(6)).join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:'id,appellation,parcel_intent,titles,calc_area',outSR:'4326',resultRecordCount:'2000'});
+  try{const r=await fetchT(LOTS,{method:'POST',body},20000);const j=await r.json();if(id!==lotReq||!lotOn)return;if(j.error)throw new Error(j.error.message);
+    for(const f of j.features||[])lotCache.set(f.properties.id,f);
+    lotL.clearLayers();
+    for(const f of j.features||[]){if(lotPicked.some(l=>l._lotId===f.properties.id))continue;
+      L.geoJSON(f,{style:lotStyle,onEachFeature:(ft,ly)=>{ly.bindTooltip(lotLabel(ft.properties),{sticky:true});ly.on('click',ev=>{L.DomEvent.stopPropagation(ev);toggleLot(ft.properties.id,ly)})}}).addTo(lotL)}
+    $('hint').textContent=hints.dLot+(lotPicked.length?' · '+lotPicked.length+' selected':'');syncGrab();
+  }catch(e){if(id===lotReq){$('hint').textContent='Couldn\'t load property boundaries ('+e.message+')';syncGrab()}}
+}
+function toggleLot(lid,outline){
+  noDeselect=Date.now();
+  const i=lotPicked.findIndex(l=>l._lotId===lid);
+  if(i>=0){drawn.removeLayer(lotPicked[i]);lotPicked.splice(i,1);if(lotOn)loadLots()}
+  else{const f=lotCache.get(lid);if(!f)return;
+    const g=f.geometry,ll=L.GeoJSON.coordsToLatLngs(g.coordinates,g.type==='Polygon'?1:2);
+    const pg=L.polygon(ll,{color:ACC,weight:2.5,fillColor:ACC,fillOpacity:.28});pg._lot=true;pg._lotId=lid;pg.bindTooltip(lotLabel(f.properties)+(f.properties.titles?'<br>Title '+esc(f.properties.titles):''),{sticky:true});
+    drawn.addLayer(pg);lotPicked.push(pg);if(outline)lotL.removeLayer(outline._eventParents?Object.values(outline._eventParents)[0]:outline)}
+  lotRestyle();recountLots();
+}
+function lotRestyle(){$('hint').textContent=hints.dLot+(lotPicked.length?' · '+lotPicked.length+' selected':'');syncGrab();syncBar()}
+let lotRun=null;function recountLots(){clearTimeout(lotRun);lotRun=setTimeout(()=>{if(hasShapes())run();else $('clear').onclick()},450)}
 let editTimer=null;
 const recountSoon=()=>{clearTimeout(editTimer);$('hint').textContent='Adjusting…';editTimer=setTimeout(()=>hasShapes()&&run(),500)};
 map.on('draw:editvertex draw:editmove draw:editresize',()=>{if(hasShapes())recountSoon()});
@@ -385,7 +417,10 @@ $('bLoc').onclick=()=>{if(!navigator.geolocation){$('err').textContent='Location
 function ring(layer){
   if(layer instanceof L.Circle){const c=layer.getLatLng(),r=layer.getRadius(),out=[];
     for(let i=0;i<72;i++){const a=i/72*2*Math.PI;out.push([c.lat+(r*Math.cos(a))/111320,c.lng+(r*Math.sin(a))/(111320*Math.cos(c.lat*Math.PI/180))])}return out}
-  let ll=layer.getLatLngs();while(Array.isArray(ll[0]))ll=ll[0];return ll.map(p=>[p.lat,p.lng]);
+  let ll=layer.getLatLngs();
+  if(layer._lot&&Array.isArray(ll[0])&&Array.isArray(ll[0][0])){ // multipolygon: take the biggest part
+    ll=ll.map(x=>x[0]).sort((a,b)=>b.length-a.length)[0];return ll.map(p=>[p.lat,p.lng])}
+  while(Array.isArray(ll[0]))ll=ll[0];return ll.map(p=>[p.lat,p.lng]);
 }
 const isLine=l=>l instanceof L.Polyline&&!(l instanceof L.Polygon);
 function selection(l){
@@ -651,7 +686,7 @@ function render(src){
 }
 $('list').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;const x=results[i];map.setView([x.lat,x.lng],19);
   pts.eachLayer(l=>{const p=l.getLatLng();if(p.lat===x.lat&&p.lng===x.lng)l.openTooltip()})};
-$('clear').onclick=()=>{$('csum').classList.remove('show');abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();pinL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
+$('clear').onclick=()=>{lotPicked=[];$('csum').classList.remove('show');abLayer.clearLayers();ab={a:null,b:null};$('lb').classList.remove('show');roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');drawn.clearLayers();pts.clearLayers();siteL.clearLayers();trapL.clearLayers();pinL.clearLayers();sites=[];$('sites').innerHTML='';shape=null;results=[];syncBar();$('res').classList.remove('show');$('err').textContent='';$('hint').textContent='Pick a tool, then draw on the map'};
 const csvText=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return['full_address,unit,number,road,suburb,town,lat,lng,category'].concat(results.map(x=>[x.addr,x.unit,x.num,x.road,x.sub,x.town,x.lat,x.lng,{access:'access affected',inside:'in area',behind:'behind area',trapped:'no way out'}[x.cat]||''].map(q).join(','))).join('\n')};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csvText()],{type:'text/csv'}));a.download='addresses-in-area.csv';a.click()};
 $('toCone').onclick=async()=>{
