@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v22</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v23</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -515,20 +515,30 @@ async function closureAnalysis(id,src){
   const cutBuf=8,lines=[],polys=[];
   for(const l of shapes){
     if(isLine(l))lines.push(l.getLatLngs().map(p=>P(p.lat,p.lng)));
-    else if(l instanceof L.Circle){const cc=l.getLatLng(),r=l.getRadius(),o=P(cc.lat,cc.lng);polys.push({circ:[o,r]})}
+    else if(l instanceof L.Circle){const cc=l.getLatLng(),r=l.getRadius(),o=P(cc.lat,cc.lng);polys.push({circ:[o,r],pin:!!l._pin})}
     else{let ll=l.getLatLngs();while(Array.isArray(ll[0]))ll=ll[0];polys.push({ring:ll.map(p=>P(p.lat,p.lng))})}
   }
   const segD=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;let t=L2?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1])};
   const inPoly=(p,r)=>{let k=false;for(let i=0,j2=r.length-1;i<r.length;j2=i++){const[xi,yi]=r[i],[xj,yj]=r[j2];if(((yi>p[1])!==(yj>p[1]))&&p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi)k=!k}return k};
   const cross=(a,b,c2,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c2)!==o(a,b,d)&&o(c2,d,a)!==o(c2,d,b)};
   const closedNode=p=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(segD(p,L2[i],L2[i+1])<=cutBuf)return true;return false})||polys.some(g=>g.circ?Math.hypot(p[0]-g.circ[0][0],p[1]-g.circ[0][1])<=g.circ[1]:inPoly(p,g.ring));
-  const cutEdge=(a,b)=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(cross(a,b,L2[i],L2[i+1]))return true;return false});
+  const segSeg=(a,b,c2,d)=>cross(a,b,c2,d)?0:Math.min(segD(a,c2,d),segD(b,c2,d),segD(c2,a,b),segD(d,a,b));
+  // a road segment is closed if it passes through a pin circle, crosses or runs along a closure line, or enters a closure area
+  const cutEdge=(a,b)=>lines.some(L2=>{for(let i=0;i<L2.length-1;i++)if(segSeg(a,b,L2[i],L2[i+1])<=cutBuf)return true;return false})
+    ||polys.some(g=>g.circ?segD(g.circ[0],a,b)<=g.circ[1]:(inPoly(a,g.ring)||inPoly(b,g.ring)||g.ring.some((q,i)=>cross(a,b,q,g.ring[(i+1)%g.ring.length]))));
   // graph
   const adj=new Map(),removed=new Set(),edges=[];
+  {const segs=[];for(const w of ways){const nd=w.nodes||[];for(let i=0;i<nd.length-1;i++){const pa=nodes.get(nd[i]),pb=nodes.get(nd[i+1]);if(pa&&pb)segs.push([pa,pb])}}
+   for(const g of polys)if(g.pin){let dm=1e9;for(const[pa,pb]of segs)dm=Math.min(dm,segD(g.circ[0],pa,pb));if(dm>g.circ[1]&&dm<40)g.circ[1]=dm+4}}
   for(const[idn,p]of nodes)if(closedNode(p))removed.add(idn);
-  for(const w of ways){const nd=w.nodes||[];for(let i=0;i<nd.length-1;i++){const a=nd[i],b2=nd[i+1],pa=nodes.get(a),pb=nodes.get(b2);if(!pa||!pb)continue;
-    const closed=removed.has(a)||removed.has(b2)||cutEdge(pa,pb);edges.push({a,b:b2,pa,pb,closed,name:(w.tags||{}).name||''});
-    if(!closed){(adj.get(a)||adj.set(a,[]).get(a)).push(b2);(adj.get(b2)||adj.set(b2,[]).get(b2)).push(a)}}}
+  // split every road into ~10 m pieces so a closure only cuts the bit it touches
+  let sid=0;
+  for(const w of ways){const nd=w.nodes||[],nm=(w.tags||{}).name||'';for(let i=0;i<nd.length-1;i++){const A=nd[i],B=nd[i+1],PA=nodes.get(A),PB=nodes.get(B);if(!PA||!PB)continue;
+    const len=Math.hypot(PB[0]-PA[0],PB[1]-PA[1]),k=Math.max(1,Math.ceil(len/10));let prev=A,pp=PA;
+    for(let t=1;t<=k;t++){const cur=t===k?B:'s'+(sid++),pc=t===k?PB:[PA[0]+(PB[0]-PA[0])*t/k,PA[1]+(PB[1]-PA[1])*t/k];if(t<k)nodes.set(cur,pc);
+      const closed=removed.has(prev)||removed.has(cur)||closedNode(pc)&&t<k||cutEdge(pp,pc);edges.push({a:prev,b:cur,pa:pp,pb:pc,closed,name:nm});
+      if(!closed){(adj.get(prev)||adj.set(prev,[]).get(prev)).push(cur);(adj.get(cur)||adj.set(cur,[]).get(cur)).push(prev)}
+      prev=cur;pp=pc}}}
   const comp=new Map();let ci=0;const escapes=[];
   const bx=[(W-c.lng)*kx,(S-lat0)*ky,(E-c.lng)*kx,(N-lat0)*ky],m=60;
   const nearEdge=p=>p[0]<bx[0]+m||p[1]<bx[1]+m||p[0]>bx[2]-m||p[1]>bx[3]-m;
@@ -539,9 +549,11 @@ async function closureAnalysis(id,src){
   trapL.clearLayers();
   const U=p=>[lat0+p[1]/ky,c.lng+p[0]/kx];
   trappedEdges.forEach(e=>L.polyline([U(e.pa),U(e.pb)],{color:'#d9480f',weight:6,opacity:.55,interactive:false}).addTo(trapL));
-  if(!trappedEdges.length)return{rows:[],msg:'Every street still has a way out with this closure.',edges};
-  // addresses around the trapped streets
-  let xs=[],ys=[];trappedEdges.forEach(e=>{xs.push(e.pa[0],e.pb[0]);ys.push(e.pa[1],e.pb[1])});
+  const closedEdges=edges.filter(e=>e.closed);
+  if(!trappedEdges.length&&!closedEdges.length)return{rows:[],msg:'The closure doesn\'t touch any road. Put the pin on the road itself.',edges};
+  const noTrap=!trappedEdges.length;
+  // addresses around the trapped and closed streets
+  let xs=[],ys=[];trappedEdges.concat(closedEdges).forEach(e=>{xs.push(e.pa[0],e.pb[0]);ys.push(e.pa[1],e.pb[1])});
   const pad=RNG+30,ring2=[[Math.min(...ys)-pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.min(...xs)-pad],[Math.max(...ys)+pad,Math.max(...xs)+pad],[Math.min(...ys)-pad,Math.max(...xs)+pad]].map(([y,x])=>U([x,y]));
   stage('Counting properties on those streets…');
   const got=await getAddr(ring2,null,src);if(id!==runId)return null;
@@ -557,7 +569,7 @@ async function closureAnalysis(id,src){
     if(be.closed)out.push(Object.assign(x,{cat:'access'}));
     else if(comp.has(be.a)&&!escapes[comp.get(be.a)])out.push(Object.assign(x,{cat:'trapped'}));
   }
-  return{rows:out,msg:''};
+  return{rows:out,msg:noTrap?'Every street still has a way out with this closure – only the properties on the closed section are counted.':''};
 }
 async function run(roadName){
   if(typeof roadName!=='string')roadName=null;
