@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v28</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v29</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -394,8 +394,12 @@ mc.addEventListener('pointermove',e=>{if(!lotPaint)return;
   if(!lotPaint.moved){if(Math.hypot(e.clientX-lotPaint.x,e.clientY-lotPaint.y)<8)return;lotPaint.moved=true;
     lotPaint.trail=L.polyline(lotPaint.pts,{color:lotPaint.mode==='on'?ACC:'#e5484d',weight:10,opacity:.35,lineCap:'round',interactive:false}).addTo(map);
     const id0=lotAt(lotPaint.pts[0]);if(id0!=null){lotPaint.seen.add(id0);setLot(id0,lotPaint.mode==='on')}}
-  const ll=map.mouseEventToLatLng(e);lotPaint.pts.push(ll);lotPaint.trail.setLatLngs(lotPaint.pts);
-  const id=lotAt(ll);if(id!=null&&!lotPaint.seen.has(id)){lotPaint.seen.add(id);if(setLot(id,lotPaint.mode==='on'))lotRestyle()}
+  const ll=map.mouseEventToLatLng(e),prev=lotPaint.pts[lotPaint.pts.length-1];lotPaint.pts.push(ll);lotPaint.trail.setLatLngs(lotPaint.pts);
+  // check every few pixels between the last and current finger position so fast swipes don't skip lots
+  const a=map.latLngToContainerPoint(prev),b=map.latLngToContainerPoint(ll),n=Math.max(1,Math.ceil(a.distanceTo(b)/5));let ch=false;
+  for(let k=1;k<=n;k++){const q=map.containerPointToLatLng(L.point(a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n)),id=lotAt(q);
+    if(id!=null&&!lotPaint.seen.has(id)){lotPaint.seen.add(id);if(setLot(id,lotPaint.mode==='on'))ch=true}}
+  if(ch)lotRestyle();
   e.preventDefault()},true);
 const endPaint=()=>{if(!lotPaint)return;const p=lotPaint;lotPaint=null;if(!p.moved)return;
   lotPaintEnd=Date.now();noDeselect=Date.now();if(p.trail)map.removeLayer(p.trail);lotRestyle();recountLots()};
