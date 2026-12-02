@@ -241,7 +241,7 @@ body{font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);ba
 
 <div id="set">
   <div class="glass">
-    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v29</small></h2>
+    <h2>Settings <small style="font-size:12px;color:var(--mut);font-weight:500">v30</small></h2>
     <div><label for="src">Data source</label>
       <select id="src"><option value="linz">LINZ NZ Addresses (official, weekly)</option><option value="osm">OpenStreetMap (no key, less complete)</option></select></div>
     <div><label>Back sections distance</label><p style="margin-top:4px">When "Back sections" is on, adds properties up to <select id="rearDist" style="width:auto;height:34px;padding:0 6px;display:inline-block"><option>50</option><option selected>100</option><option>150</option><option>250</option></select> m outside the shape that share a street and number range with addresses inside it (e.g. 12A, 2/12, rear lots on a right-of-way).</p></div>
@@ -287,7 +287,8 @@ const tools={
   dRect:new L.Draw.Rectangle(map,{shapeOptions:shapeStyle,showArea:false}),
   dCirc:new L.Draw.Circle(map,{shapeOptions:shapeStyle,showRadius:true,metric:true})
 };
-const hints={dLot:'Tap or drag across properties to select · start on a selected one to unselect',dFree:'Draw with your finger. End where you started to make an area',dAB:'Tap the START point on the road, then the END point',dLine:'Tap points along the road, then tap Finish',dPoly:'Tap each corner, then tap Finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
+const touchDev=matchMedia('(pointer:coarse)').matches;
+const hints={dLot:touchDev?'One finger: tap or drag to select · two fingers: move and zoom':'Click or drag across properties to select · Move map to pan',dFree:'Draw with your finger. End where you started to make an area',dAB:'Tap the START point on the road, then the END point',dLine:'Tap points along the road, then tap Finish',dPoly:'Tap each corner, then tap Finish',dRect:'Drag to draw a box',dCirc:'Drag out from the centre'};
 let active=null;
 function stopTools(){lotsOff();$('dPin')&&$('dPin').classList.remove('on');freeOff();$('pc').classList.remove('show');Object.values(tools).forEach(t=>t.disable());document.querySelectorAll('.draw button').forEach(b=>b.classList.remove('on'));active=null}
 ['dAB','dFree','dLot',...Object.keys(tools)].forEach(id=>$(id).onclick=()=>{
@@ -311,12 +312,12 @@ function addShape(l){$('sheet').classList.remove('min');
   drawn.eachLayer(x=>{if(x._road)drawn.removeLayer(x)});roadLayer.clearLayers();road=null;$('roadBtn').classList.remove('show');
   l.setStyle(isLine(l)?lineStyle:shapeStyle);drawn.addLayer(l);selectShape(l);run();
 }
-drawn.on('click',e=>{if(active==='dLot'&&e.layer._lot){L.DomEvent.stopPropagation(e);toggleLot(e.layer._lotId,null);return}if(active)return;L.DomEvent.stopPropagation(e);selectShape(e.layer)});
+drawn.on('click',e=>{if(recentMulti())return;if(active==='dLot'&&e.layer._lot){L.DomEvent.stopPropagation(e);toggleLot(e.layer._lotId,null);return}if(active)return;L.DomEvent.stopPropagation(e);selectShape(e.layer)});
 
 const abLayer=L.layerGroup().addTo(map);let ab={a:null,b:null};
 const abIcon=t=>L.divIcon({className:'',html:'<div class="abm"><b>'+t+'</b></div>',iconSize:[30,30],iconAnchor:[15,32]});
 function abMarker(ll,t){const m=L.marker(ll,{icon:abIcon(t),draggable:true}).addTo(abLayer);m.on('dragend',()=>abRoute());return m}
-map.on('click',e=>{if(active!=='dAB')return;
+map.on('click',e=>{if(active!=='dAB'||recentMulti())return;
   if(!ab.a){ab.a=abMarker(e.latlng,'A');$('hint').textContent='Now tap the END point'}
   else if(!ab.b){ab.b=abMarker(e.latlng,'B');stopTools();abRoute()}});
 async function abRoute(){
@@ -338,7 +339,23 @@ let fr=null;
 function freeOn(){map.dragging.disable();map.getContainer().classList.add('freeing');fr={pts:[],tmp:null,down:false}}
 function freeOff(){if(!fr)return;if(fr.tmp)map.removeLayer(fr.tmp);fr=null;map.dragging.enable();map.getContainer().classList.remove('freeing')}
 const mc=map.getContainer();
-mc.addEventListener('pointerdown',e=>{if(!fr||e.target.closest('.leaflet-control'))return;fr.down=true;fr.pts=[map.mouseEventToLatLng(e)];fr.tmp=L.polyline(fr.pts,lineStyle).addTo(map);mc.setPointerCapture&&mc.setPointerCapture(e.pointerId);e.preventDefault()});
+// ---- touch safety: a second finger means pinch/pan, never select or draw
+let lastMulti=0;const recentMulti=()=>Date.now()-lastMulti<600;
+const onMulti=()=>{lastMulti=Date.now();
+  if(typeof lotPaint!=='undefined'&&lotPaint){lotPaint.changed.forEach(([id,on])=>setLot(id,!on));if(lotPaint.trail)map.removeLayer(lotPaint.trail);lotPaint=null;lotRestyle()}
+  if(fr&&fr.down){fr.down=false;if(fr.tmp){map.removeLayer(fr.tmp);fr.tmp=null}}
+  if((active==='dRect'||active==='dCirc')&&tools[active]._isDrawing){const t=tools[active];t.disable();t.enable()}};
+mc.addEventListener('touchstart',e=>{if(e.touches.length>1)onMulti()},{capture:true,passive:true});
+mc.addEventListener('touchmove',e=>{if(e.touches.length>1)lastMulti=Date.now()},{capture:true,passive:true});
+// Leaflet.draw adds a line/shape point on touchstart; wait for a clean single tap instead
+{const P=L.Draw.Polyline.prototype,orig=P._onTouch;
+ P._onTouch=function(t){const o=t.originalEvent;if(!o||!o.touches)return orig.call(this,t);if(o.touches.length>1||recentMulti())return;
+  const x0=o.touches[0].clientX,y0=o.touches[0].clientY,self=this;let bad=false;
+  const mv=e=>{if(e.touches.length>1||Math.hypot(e.touches[0].clientX-x0,e.touches[0].clientY-y0)>10)bad=true};
+  const end=()=>{document.removeEventListener('touchmove',mv,true);document.removeEventListener('touchend',end,true);if(!bad&&!recentMulti())orig.call(self,t)};
+  document.addEventListener('touchmove',mv,true);document.addEventListener('touchend',end,true)};
+ const S=L.Draw.SimpleShape.prototype,od=S._onMouseDown;S._onMouseDown=function(t){const o=t.originalEvent;if(o&&o.touches&&(o.touches.length>1||recentMulti()))return;return od.call(this,t)};}
+mc.addEventListener('pointerdown',e=>{if(!fr||e.target.closest('.leaflet-control')||!e.isPrimary||recentMulti())return;fr.down=true;fr.pts=[map.mouseEventToLatLng(e)];fr.tmp=L.polyline(fr.pts,lineStyle).addTo(map);mc.setPointerCapture&&mc.setPointerCapture(e.pointerId);e.preventDefault()});
 mc.addEventListener('pointermove',e=>{if(!fr||!fr.down)return;fr.pts.push(map.mouseEventToLatLng(e));fr.tmp.setLatLngs(fr.pts);e.preventDefault()});
 mc.addEventListener('pointerup',e=>{if(!fr||!fr.down)return;fr.down=false;
   const px=fr.pts.map(p=>map.latLngToLayerPoint(p));let sp=L.LineUtil.simplify(px,4);
@@ -353,8 +370,8 @@ const LOTS='https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/LI
 const lotL=L.layerGroup().addTo(map);const lotOut=new Map();let lotPan=false,lotOn=false,lotCache=new Map(),lotPicked=[],lotTimer=null,lotReq=0;
 const lotStyle={color:'#ffd166',weight:1.2,opacity:.9,fillOpacity:.02,fillColor:'#ffd166'};
 const lotLabel=p=>(p.appellation||'Unnamed parcel')+(p.calc_area?' · '+(p.calc_area>=10000?(p.calc_area/10000).toFixed(2)+' ha':p.calc_area+' m²'):'');
-function lotsOn(){lotOn=true;lotPan=false;setLotPan(false);loadLots()}
-function lotsOff(){if(!lotOn)return;lotOn=false;lotL.clearLayers();lotOut.clear();map.dragging.enable();mc.classList.remove('freeing');$('lotPan').hidden=true}
+function lotsOn(){lotOn=true;map.doubleClickZoom.disable();lotPan=false;setLotPan(false);loadLots()}
+function lotsOff(){if(!lotOn)return;lotOn=false;map.doubleClickZoom.enable();lotL.clearLayers();lotOut.clear();map.dragging.enable();mc.classList.remove('freeing');$('lotPan').hidden=true}
 function setLotPan(on){lotPan=on;$('lotPan').hidden=!lotOn;$('lotPan').classList.toggle('on',on);$('lotPan').lastChild.textContent=on?'Back to selecting':'Move map';
   if(on){map.dragging.enable();mc.classList.remove('freeing')}else{map.dragging.disable();mc.classList.add('freeing')}
   $('hint').textContent=on?'Drag to move the map, then tap Back to selecting':hints.dLot;syncGrab()}
@@ -367,8 +384,8 @@ async function loadLots(){
     for(const f of j.features||[])lotCache.set(f.properties.id,f);
     lotL.clearLayers();lotOut.clear();
     for(const f of j.features||[]){if(lotPicked.some(l=>l._lotId===f.properties.id))continue;
-      const gj=L.geoJSON(f,{style:lotStyle,onEachFeature:(ft,ly)=>{ly.bindTooltip(lotLabel(ft.properties),{sticky:true});ly.on('click',ev=>{L.DomEvent.stopPropagation(ev);if(Date.now()-lotPaintEnd<350)return;toggleLot(ft.properties.id,ly)})}}).addTo(lotL);lotOut.set(f.properties.id,gj)}
-    $('hint').textContent=hints.dLot+(lotPicked.length?' · '+lotPicked.length+' selected':'');syncGrab();
+      const gj=L.geoJSON(f,{style:lotStyle,onEachFeature:(ft,ly)=>{ly.bindTooltip(lotLabel(ft.properties),{sticky:true});ly.on('click',ev=>{L.DomEvent.stopPropagation(ev);if(Date.now()-lotPaintEnd<350)return;if(recentMulti())return;toggleLot(ft.properties.id,ly)})}}).addTo(lotL);lotOut.set(f.properties.id,gj)}
+    lotRestyle();
   }catch(e){if(id===lotReq){$('hint').textContent='Couldn\'t load property boundaries ('+e.message+')';syncGrab()}}
 }
 function setLot(lid,on){
@@ -378,7 +395,7 @@ function setLot(lid,on){
     const pg=L.polygon(ll,{color:ACC,weight:2.5,fillColor:ACC,fillOpacity:.28});pg._lot=true;pg._lotId=lid;pg.bindTooltip(lotLabel(f.properties)+(f.properties.titles?'<br>Title '+esc(f.properties.titles):''),{sticky:true});
     drawn.addLayer(pg);lotPicked.push(pg);const o=lotOut.get(lid);if(o){lotL.removeLayer(o);lotOut.delete(lid)}return true}
   if(!on&&i>=0){drawn.removeLayer(lotPicked[i]);lotPicked.splice(i,1);const f=lotCache.get(lid);
-    if(f&&lotOn){const gj=L.geoJSON(f,{style:lotStyle,onEachFeature:(ft,ly)=>{ly.bindTooltip(lotLabel(ft.properties),{sticky:true});ly.on('click',ev=>{L.DomEvent.stopPropagation(ev);if(Date.now()-lotPaintEnd<350)return;toggleLot(ft.properties.id,ly)})}}).addTo(lotL);lotOut.set(lid,gj)}return true}
+    if(f&&lotOn){const gj=L.geoJSON(f,{style:lotStyle,onEachFeature:(ft,ly)=>{ly.bindTooltip(lotLabel(ft.properties),{sticky:true});ly.on('click',ev=>{L.DomEvent.stopPropagation(ev);if(Date.now()-lotPaintEnd<350)return;if(recentMulti())return;toggleLot(ft.properties.id,ly)})}}).addTo(lotL);lotOut.set(lid,gj)}return true}
   return false}
 // which lot is under a point
 function lotAt(ll){const x=ll.lng,y=ll.lat;
@@ -388,24 +405,24 @@ function lotAt(ll){const x=ll.lng,y=ll.lat;
   return null}
 // drag across lots to select (or unselect if the drag starts on a selected lot)
 let lotPaint=null,lotPaintEnd=0;
-mc.addEventListener('pointerdown',e=>{if(!lotOn||lotPan||e.target.closest('.leaflet-control'))return;
-  const ll=map.mouseEventToLatLng(e),id=lotAt(ll);lotPaint={x:e.clientX,y:e.clientY,moved:false,mode:id!=null&&lotPicked.some(l=>l._lotId===id)?'off':'on',seen:new Set(),trail:null,pts:[ll]}},true);
-mc.addEventListener('pointermove',e=>{if(!lotPaint)return;
+mc.addEventListener('pointerdown',e=>{if(!lotOn||lotPan||e.target.closest('.leaflet-control')||!e.isPrimary||recentMulti())return;
+  const ll=map.mouseEventToLatLng(e),id=lotAt(ll);lotPaint={x:e.clientX,y:e.clientY,moved:false,mode:id!=null&&lotPicked.some(l=>l._lotId===id)?'off':'on',seen:new Set(),changed:[],trail:null,pts:[ll]}},true);
+mc.addEventListener('pointermove',e=>{if(!lotPaint||!e.isPrimary)return;if(recentMulti()){onMulti();return}
   if(!lotPaint.moved){if(Math.hypot(e.clientX-lotPaint.x,e.clientY-lotPaint.y)<8)return;lotPaint.moved=true;
     lotPaint.trail=L.polyline(lotPaint.pts,{color:lotPaint.mode==='on'?ACC:'#e5484d',weight:10,opacity:.35,lineCap:'round',interactive:false}).addTo(map);
-    const id0=lotAt(lotPaint.pts[0]);if(id0!=null){lotPaint.seen.add(id0);setLot(id0,lotPaint.mode==='on')}}
+    const id0=lotAt(lotPaint.pts[0]);if(id0!=null){lotPaint.seen.add(id0);if(setLot(id0,lotPaint.mode==='on'))lotPaint.changed.push([id0,lotPaint.mode==='on'])}}
   const ll=map.mouseEventToLatLng(e),prev=lotPaint.pts[lotPaint.pts.length-1];lotPaint.pts.push(ll);lotPaint.trail.setLatLngs(lotPaint.pts);
   // check every few pixels between the last and current finger position so fast swipes don't skip lots
   const a=map.latLngToContainerPoint(prev),b=map.latLngToContainerPoint(ll),n=Math.max(1,Math.ceil(a.distanceTo(b)/5));let ch=false;
   for(let k=1;k<=n;k++){const q=map.containerPointToLatLng(L.point(a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n)),id=lotAt(q);
-    if(id!=null&&!lotPaint.seen.has(id)){lotPaint.seen.add(id);if(setLot(id,lotPaint.mode==='on'))ch=true}}
+    if(id!=null&&!lotPaint.seen.has(id)){lotPaint.seen.add(id);if(setLot(id,lotPaint.mode==='on')){ch=true;lotPaint.changed.push([id,lotPaint.mode==='on'])}}}
   if(ch)lotRestyle();
   e.preventDefault()},true);
 const endPaint=()=>{if(!lotPaint)return;const p=lotPaint;lotPaint=null;if(!p.moved)return;
   lotPaintEnd=Date.now();noDeselect=Date.now();if(p.trail)map.removeLayer(p.trail);lotRestyle();recountLots()};
 mc.addEventListener('pointerup',endPaint,true);mc.addEventListener('pointercancel',endPaint,true);
 function toggleLot(lid){noDeselect=Date.now();setLot(lid,!lotPicked.some(l=>l._lotId===lid));lotRestyle();recountLots()}
-function lotRestyle(){$('hint').textContent=hints.dLot+(lotPicked.length?' · '+lotPicked.length+' selected':'');syncGrab();syncBar()}
+function lotRestyle(){$('hint').textContent=(lotPan?'Drag to move the map, then tap Back to selecting':hints.dLot)+(lotPicked.length?' · '+lotPicked.length+' selected':'');syncGrab();syncBar()}
 let lotRun=null;function recountLots(){clearTimeout(lotRun);lotRun=setTimeout(()=>{if(hasShapes())run();else $('clear').onclick()},450)}
 let editTimer=null;
 const recountSoon=()=>{clearTimeout(editTimer);$('hint').textContent='Adjusting…';editTimer=setTimeout(()=>hasShapes()&&run(),500)};
@@ -423,7 +440,7 @@ $('cRng').value=store.get('cRng')||'80';$('cRngO').textContent=$('cRng').value+'
 $('cRng').oninput=()=>{$('cRngO').textContent=$('cRng').value+' m'};
 $('cRng').onchange=()=>{store.set('cRng',$('cRng').value);if(hasShapes()&&mode2==='close')run()};
 $('dPin').onclick=()=>{const was=active==='dPin';stopTools();if(was)return;active='dPin';$('dPin').classList.add('on');$('hint').textContent='Tap the road where it is closed';if(innerWidth<900)$('sheet').classList.add('min'),syncGrab()};
-map.on('click',e=>{if(active!=='dPin')return;noDeselect=Date.now();stopTools();
+map.on('click',e=>{if(active!=='dPin'||recentMulti())return;noDeselect=Date.now();stopTools();
   const c=L.circle(e.latlng,{radius:12,color:'#d9480f',weight:3,fillColor:'#d9480f',fillOpacity:.35});c._pin=true;addShape(c);
   const mk=L.marker(e.latlng,{icon:L.divIcon({className:'',html:'<div class="cpin">✕</div>',iconSize:[26,26],iconAnchor:[13,13]}),draggable:true}).addTo(pinL);
   mk._c=c;c._mk=mk;mk.on('drag',()=>c.setLatLng(mk.getLatLng()));mk.on('dragend',()=>run());mk.on('click',()=>{noDeselect=Date.now();selectShape(c)})});
