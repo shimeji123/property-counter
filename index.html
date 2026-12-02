@@ -331,7 +331,7 @@ async function abRoute(){
 }
 $('sDel').onclick=()=>{if(!shape)return;if(shape._ab){abLayer.clearLayers();ab={a:null,b:null}}if(shape._mk)pinL.removeLayer(shape._mk);if(shape._lot)lotPicked=lotPicked.filter(l=>l!==shape);drawn.removeLayer(shape);shape=null;syncBar();if(hasShapes())run();else $('clear').onclick()};
 $('pUndo').onclick=()=>{if(active==='dLot'){const l=lotPicked.pop();if(l){drawn.removeLayer(l);lotRestyle();recountLots()}return}tools[active]&&tools[active].deleteLastVertex()};
-$('pDone').onclick=()=>{if(active==='dLot'){stopTools();$('sheet').classList.remove('min');syncGrab();return}const t=tools[active];if(!t)return;const need=active==='dLine'?2:3;if(t._markers&&t._markers.length>=need)t.completeShape();else $('hint').textContent='Add at least '+need+' points first'};
+$('pDone').onclick=()=>{if(active==='dLot'){stopTools();$('hint').textContent=lotPicked.length?'Tap Lots again to add or remove properties':'';$('sheet').classList.remove('min');syncGrab();return}const t=tools[active];if(!t)return;const need=active==='dLine'?2:3;if(t._markers&&t._markers.length>=need)t.completeShape();else $('hint').textContent='Add at least '+need+' points first'};
 // ---- free draw
 let fr=null;
 function freeOn(){map.dragging.disable();map.getContainer().classList.add('freeing');fr={pts:[],tmp:null,down:false}}
@@ -386,7 +386,7 @@ map.on(L.Draw.Event.CREATED,e=>{stopTools();
   addShape(e.layer)});
 
 
-$('grab').onclick=()=>{if(active==='dLot'){stopTools();$('sheet').classList.remove('min');syncGrab();return}$('sheet').classList.toggle('min');syncGrab()};
+$('grab').onclick=()=>{if(active==='dLot'){stopTools();$('hint').textContent=lotPicked.length?'Tap Lots again to add or remove properties':'';$('sheet').classList.remove('min');syncGrab();return}$('sheet').classList.toggle('min');syncGrab()};
 function syncGrab(){const m=$('sheet').classList.contains('min');$('grabTxt').textContent=m?(active==='dLot'?(lotPicked.length?lotPicked.length+(lotPicked.length===1?' lot':' lots')+' selected · '+(results.length?results.length+' addresses · ':'')+'tap here when done':'Tap properties to select them · tap here when done'):active?($('hint').textContent||'Drawing')+' · tap for tools':results.length?results.length.toLocaleString()+' addresses · tap to open':'Tap to open tools'):''}
 let mode2=store.get('mode')||'near';
 function setMode(m){mode2=m;store.set('mode',m);$('mNear').classList.toggle('on',m==='near');$('mClose').classList.toggle('on',m==='close');$('cOpt').classList.toggle('show',m==='close');if(hasShapes()&&!curRoad)run()}
